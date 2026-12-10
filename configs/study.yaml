@@ -1,0 +1,57 @@
+project:
+  id: ecir27-safe-search-attribute-hallucinations
+  title: "Evaluating Attribute-Level Hallucinations in LLM-Powered E-Commerce Conversational Search"
+  status: protocol-draft
+
+data:
+  candidate_source: Amazon Reviews 2023 (McAuley Lab)
+  domains: [Electronics, Home_and_Kitchen]
+  max_products_per_domain: 500
+  splits: [development, test]
+  seed: 2027
+  include_reviews_as_evidence: false
+  include_images: false
+
+benchmark:
+  conversation_turns: [1, 3]
+  question_types:
+    - single_attribute
+    - multi_attribute
+    - comparison
+    - follow_up
+    - unanswerable
+    - conflicting_or_ambiguous
+  attributes:
+    - brand
+    - color
+    - material
+    - dimensions
+    - weight
+    - compatibility
+    - included_components
+    - price_snapshot
+
+systems:
+  shared_model: ""
+  max_output_tokens: 256
+  temperature: 0
+  direct:
+    evidence: none
+  rag:
+    top_k: 5
+    retrieval: lexical-baseline
+  agentic_rag:
+    max_tool_calls: 3
+    max_steps: 4
+    tool_budget: product-search-and-attribute-lookup
+
+evaluation:
+  labels: [supported, contradicted, unsupported, uncertain, omitted]
+  human_double_annotation_fraction: 0.2
+  report_confidence_interval: true
+  cost_currency: USD
+
+notes:
+  - "Defaults are a starting protocol; freeze final choices before test-set evaluation."
+  - "Use source snapshots and units; never treat missing metadata as a negative fact."
+  - "Record model/provider versions and all actual usage and timing per run."

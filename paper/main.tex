@@ -1,0 +1,58 @@
+\documentclass{ceurart}
+
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{url}
+
+\copyrightyear{2027}
+\copyrightclause{Copyright for this paper by its authors. Use permitted under Creative Commons License Attribution 4.0 International (CC BY 4.0).}
+\conference{SAFE-SEARCH @ ECIR 2027}
+
+\title{Evaluating Attribute-Level Hallucinations in LLM-Powered E-Commerce Conversational Search}
+
+% TODO: Keep anonymous for double-blind review. Restore author block only after acceptance.
+\author{Anonymous Author(s)}
+\address{Anonymous Institution}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+E-commerce conversational search systems must answer questions about product attributes across multi-turn interactions, where unsupported or contradicted details can mislead users. This paper proposes a source-grounded benchmark and controlled comparison of direct large language model (LLM) answering, retrieval-augmented generation (RAG), and agentic RAG. We measure attribute-level support, contradiction, unsupported claims, answer coverage, abstention, latency, and cost using public product metadata. TODO: Replace this proposal abstract with the completed study design and verified findings after experiments; do not submit placeholders.
+\end{abstract}
+
+\begin{keywords}
+ conversational search \sep hallucination \sep product question answering \sep retrieval-augmented generation \sep evaluation
+\end{keywords}
+
+\section{Introduction}
+The candidate Amazon Reviews 2023 release combines product metadata and user reviews and is documented by Hou et al. \citep{hou2024bridging,mcauley2023amazon}. We use it as a candidate source for product-grounded questions, subject to the access and release review described in the study protocol.
+% TODO: Motivate attribute-level errors, establish the research gap, and state contributions.
+
+\section{Related Work}
+% TODO: Review conversational product QA, RAG/agentic retrieval, factuality evaluation, and catalog QA benchmarks.
+
+\section{Benchmark and Annotation}
+% TODO: Document source snapshot, sampling, question authoring, evidence, splits, and agreement.
+
+\section{Systems and Experimental Setup}
+% TODO: Describe matched direct, RAG, and agentic RAG conditions and reproducibility controls.
+
+\section{Metrics}
+% TODO: Define claim extraction, attribute support/contradiction, coverage, abstention, latency, and cost.
+
+\section{Results}
+% TODO: Add verified results only. Report uncertainty and paired comparisons.
+
+\section{Discussion and Limitations}
+% TODO: Analyze error sources, deployment implications, dataset/judge limitations, and generalizability.
+
+\section{Conclusion}
+% TODO: Summarize evidence-supported conclusions and future work.
+
+\section*{Declaration on Generative AI}
+% TODO: Complete this declaration according to the CEUR-WS policy and the tools actually used during research and manuscript preparation.
+During the preparation of this work, the authors used [tool(s)] for [purpose(s)]. The authors reviewed and edited the content as needed and take full responsibility for the publication's content.
+
+\bibliography{references}
+\end{document}

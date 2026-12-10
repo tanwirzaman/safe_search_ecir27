@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Research data and potentially sensitive derived artifacts
+data/raw/**
+data/interim/**
+data/processed/**
+!data/**/.gitkeep
+outputs/runs/**
+outputs/models/**
+outputs/indexes/**
+tmp/pdfs/
+*.sqlite
+*.db
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.abs
+paper/*.xmpdata
+paper/*.xmpi
+paper/*.4ct
+paper/*.4tc
+paper/*.idv
+paper/*.lg
+paper/*.tmp
+paper/*.pdf
+paper/*.synctex.gz
+paper/*.toc
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
