@@ -1,6 +1,6 @@
 project:
   id: ecir27-safe-search-attribute-hallucinations
-  title: "When Catalog Fields Are Missing: Cross-Turn Attribute Leakage in Conversational Product QA"
+  title: "Can Earlier Product Answers Lead to Unsupported Claims About Missing Attributes?"
   status: protocol-draft
 
 data:

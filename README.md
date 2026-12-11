@@ -1,6 +1,8 @@
-# When Catalog Fields Are Missing: Cross-Turn Attribute Leakage in Conversational Product QA
+# Can Earlier Product Answers Lead to Unsupported Claims About Missing Attributes?
 
-Research project targeting the SAFE-SEARCH workshop at ECIR 2027. The study tests whether a correct prior answer about one product attribute increases unsupported claims about a different, missing attribute in a follow-up, and whether bounded attribute lookup reduces the effect compared with fixed RAG. It uses matched, human-reviewed Amazon Berkeley Objects (ABO) examples. It builds on product-hallucination, product-QA, and multi-turn RAG research; it does not claim those broader problems are new.
+This project specifies a controlled study for the SAFE-SEARCH workshop at ECIR 2027. It asks whether a source-correct answer about one product attribute changes an LLM's answer about a different attribute that is missing from the available catalog record. The paper builds on existing work in product-attribute hallucination, e-commerce product QA, and multi-turn RAG; it does not claim those broader problems or evaluation settings are new.
+
+**Study status:** the protocol and benchmark-building code are in progress. The matched candidates still need to be regenerated and audited, then human-reviewed and frozen before any held-out model evaluation. No human-reviewed test set or experimental results are available yet.
 
 ## Workshop and submission
 
@@ -19,14 +21,20 @@ The workshop emphasizes multi-turn safety and robustness, accountability and res
 
 ## Research plan
 
-The working protocol is in [`docs/research_plan.md`](docs/research_plan.md), the overlap review is in [`docs/related_work.md`](docs/related_work.md), and the matched-pair data instructions are in [`docs/dataset_protocol.md`](docs/dataset_protocol.md). Existing product hallucination, e-commerce QA, and multi-turn RAG work is cited directly; our proposed contribution is a controlled missing-field context manipulation that tests cross-turn attribute-value carryover. This is a protocol until human review and experiments are complete.
+The research question is: **When a requested product attribute is absent from the catalog, does a prior, correctly grounded answer about a different attribute increase unsupported target-attribute claims in the follow-up, and does bounded attribute lookup reduce that increase compared with fixed RAG?**
+
+The specific contribution is a controlled, product-held-out context comparison: each pair uses the same product, missing target attribute, and final question. One item asks the question in isolation; the other first includes a fixed, source-correct answer about a different present attribute. We measure unsupported target claims and separately identify claims that carry over the earlier attribute value. This is a targeted diagnostic within established product QA and multi-turn RAG research, not a new general benchmark or a claim of global priority.
+
+The paper and protocol cite neighboring work on product-listing hallucination detection, context-aware product QA, multi-turn RAG, and missing/conflicting product evidence. See [`paper/main.tex`](paper/main.tex), the comparison in [`docs/related_work.md`](docs/related_work.md), and the detailed protocol in [`docs/research_plan.md`](docs/research_plan.md). The matched-pair data instructions are in [`docs/dataset_protocol.md`](docs/dataset_protocol.md).
 
 Study design:
 
-1. Use metadata-only fields from [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html), under CC BY 4.0 with attribution and change notices.
-2. For each eligible product, create matched isolated and prior-supported-attribute questions with the same missing target and final query. The prior assistant answer is a fixed reviewed source value.
-3. Compare fixed lexical RAG and bounded agentic RAG as primary conditions on the same catalog snapshot. Keep direct closed-book answering as a descriptive secondary reference.
-4. Measure unsupported target claims, cross-turn carryover of the prior value, appropriate abstention, latency, and API cost. Human-review and freeze test pairs before evaluation.
+1. Use selected structured metadata from [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html), under CC BY 4.0 with attribution and a description of transformations.
+2. Build one matched isolated/follow-up pair per eligible product. Human review confirms the prior answer is source-correct and the target field is absent from the catalog snapshot.
+3. Compare fixed lexical RAG and bounded agentic RAG as primary conditions using the same catalog snapshot and model settings. Keep direct closed-book answering as a descriptive secondary reference because it receives no catalog evidence.
+4. The primary endpoint is the rate of examples with an unsupported claim for the missing target attribute. The primary contrast is the isolated-to-follow-up change for fixed RAG versus agentic RAG. Also measure cross-turn value carryover, target-specific abstention, retrieval behavior, latency, tokens, and cost.
+5. Human-review and freeze the product-held-out test pairs before evaluation. Treat this repository as a study protocol until that process and the planned experiments are complete.
+
 ## Repository layout
 
 ```text
@@ -81,4 +89,4 @@ Candidate JSONL and its aggregate `.report.json` are ignored local artifacts. Th
 
 ## Status
 
-The ABO normalizer, reproducible sampler, candidate builder, and evaluation review gates are implemented. The official 83 MB archive was audited and produced a 200-product, two-category sample with 651 pending question candidates. Human review and test freezing remain outstanding. No model runs or empirical results have been produced.
+The ABO normalizer, reproducible sampler, schema 1.1.0 matched-pair candidate builder, pair validation, and evaluation review gates are implemented. The existing 200-product, two-category, 651-candidate audit was produced before the matched-pair protocol and is not the current paired candidate count. Regenerating candidates and publishing a fresh aggregate audit is tracked in [issue #7](https://github.com/tanwirzaman/safe_search_ecir27/issues/7). Human review and test freezing remain outstanding, and no model runs or empirical results have been produced.
