@@ -1,4 +1,4 @@
-"""Summarize structured attribute coverage in a local Amazon metadata sample.
+"""Legacy Amazon Reviews pilot audit; the current ABO pipeline does not use this script.
 
 The script only reads local JSONL files and emits aggregate counts. It never
 downloads data and never writes product identifiers or source text to the
@@ -13,7 +13,6 @@ import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
-
 
 ATTRIBUTE_PATTERNS = {
     "brand": ("brand",),
@@ -48,7 +47,7 @@ def summarize(path: Path) -> dict[str, Any]:
                 continue
             record = json.loads(line)
             if not isinstance(record, dict):
-                raise ValueError(f"Expected JSON object in {path}")
+                raise TypeError(f"Expected JSON object in {path}")
             records.append(record)
 
     unique_ids = {row.get("parent_asin") for row in records if row.get("parent_asin")}

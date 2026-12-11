@@ -1,41 +1,41 @@
 project:
   id: ecir27-safe-search-attribute-hallucinations
-  title: "Evaluating Attribute-Level Hallucinations in LLM-Powered E-Commerce Conversational Search"
+  title: "How Much Does Retrieval Reduce Attribute-Level Hallucination in Conversational Product QA?"
   status: protocol-draft
 
 data:
-  candidate_source: Amazon Reviews 2023 (McAuley Lab)
-  domains: [Electronics, Home_and_Kitchen]
-  max_products_per_domain: 500
+  candidate_source: Amazon Berkeley Objects (ABO)
+  license: CC BY 4.0
+  license_attribution_required: true
+  source_archive: abo-listings.tar
+  category_field: node
+  category_selection: top_2_deepest_non_root_node_paths_by_eligible_product_count; ties_by_path
+  eligibility: item_id_and_at_least_two_of_selected_structured_attributes
+  max_products_per_category: 100
+  languages: [en_US]
+  attributes: [brand, color, material, dimensions, weight]
   splits: [development, test]
   seed: 2027
   test_fraction: 0.2
-  sampling: seeded reservoir over locally authorized metadata rows with stable parent_asin and at least one target attribute
-  split_key: parent_asin
-  split_method: sha256(seed + ':' + parent_asin)
+  sampling: seeded_reservoir_per_selected_category
+  split_key: item_id
+  split_method: ranked_sha256_within_category_exact_ratio
   include_reviews_as_evidence: false
   include_images: false
+  include_price: false
 
 benchmark:
-  conversation_turns: [1, 3]
+  max_questions_per_product: 4
+  question_authoring: templated_candidates_then_human_review
   question_types:
     - single_attribute
     - multi_attribute
-    - comparison
     - follow_up
     - unanswerable
-    - conflicting_or_ambiguous
-  attributes:
-    - brand
-    - color
-    - material
-    - dimensions
-    - weight
-    - compatibility
-    - included_components
-    - price_snapshot
   schema_version: 1.0.0
   annotation_status_required_for_test: reviewed
+  all_test_questions_human_reviewed: true
+  double_annotation_fraction: 0.2
 
 systems:
   shared_model: ""
@@ -61,3 +61,5 @@ notes:
   - "Defaults are a starting protocol; freeze final choices before test-set evaluation."
   - "Use source snapshots and units; never treat missing metadata as a negative fact."
   - "Record model/provider versions and all actual usage and timing per run."
+  - "This is a controlled system comparison; do not claim a new general product hallucination benchmark."
+  - "Keep the Amazon Reviews 2023 pilot excluded from this study unless a separate rights review changes that decision."

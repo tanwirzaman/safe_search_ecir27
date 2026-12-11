@@ -8,9 +8,9 @@
 \copyrightclause{Copyright for this paper by its authors. Use permitted under Creative Commons License Attribution 4.0 International (CC BY 4.0).}
 \conference{SAFE-SEARCH @ ECIR 2027}
 
-\title{Evaluating Attribute-Level Hallucinations in LLM-Powered E-Commerce Conversational Search}
+\title{How Much Does Retrieval Reduce Attribute-Level Hallucination in Conversational Product QA?}
 
-% TODO: Keep anonymous for double-blind review. Restore author block only after acceptance.
+% Keep anonymous for double-blind review. Restore author details only after acceptance.
 \author{Anonymous Author(s)}
 \address{Anonymous Institution}
 
@@ -18,41 +18,63 @@
 \maketitle
 
 \begin{abstract}
-E-commerce conversational search systems must answer questions about product attributes across multi-turn interactions, where unsupported or contradicted details can mislead users. This paper proposes a source-grounded benchmark and controlled comparison of direct large language model (LLM) answering, retrieval-augmented generation (RAG), and agentic RAG. We measure attribute-level support, contradiction, unsupported claims, answer coverage, abstention, latency, and cost using public product metadata. TODO: Replace this proposal abstract with the completed study design and verified findings after experiments; do not submit placeholders.
+Conversational product assistants answer questions about catalog facts over multiple turns, but their responses can introduce unsupported or contradictory attribute claims. We present a controlled evaluation of three answer-system conditions: direct closed-book generation, fixed retrieval-augmented generation (RAG), and bounded agentic RAG. We use structured text metadata from the Amazon Berkeley Objects (ABO) dataset, a CC BY 4.0 resource, to construct human-reviewed questions about brand, color, material, dimensions, and weight. The evaluation labels atomic answer claims against product-level evidence and measures support, contradiction, unsupported claims, answer coverage, abstention, retrieval recall, latency, and API cost. Products are divided into development and held-out test sets before question generation, and all test questions are reviewed before evaluation. This manuscript describes the study protocol; empirical results will be added only after the test set is frozen and the experiments are complete.
 \end{abstract}
 
 \begin{keywords}
- conversational search \sep hallucination \sep product question answering \sep retrieval-augmented generation \sep evaluation
+conversational search \sep product question answering \sep factuality \sep hallucination \sep retrieval-augmented generation \sep e-commerce
 \end{keywords}
 
 \section{Introduction}
-The candidate Amazon Reviews 2023 release combines product metadata and user reviews and is documented by Hou et al. \citep{hou2024bridging,mcauley2023amazon}. We use it as a candidate source for product-grounded questions, subject to the access and release review described in the study protocol.
-% TODO: Motivate attribute-level errors, establish the research gap, and state contributions.
+Product question answering asks a system to retrieve and explain facts about specific catalog items, often while preserving context across turns. An answer may sound plausible while misstating a color, material, or measurement, or while filling in a field absent from the available record. Such errors matter because users interpret product-specific statements as evidence-based claims.
+
+Prior work has studied hallucination detection in generated product listings \citep{jiang2024hallucination}, conversational e-commerce question answering with RAG \citep{tangarajan2025contextual}, and broader product QA tasks \citep{deng2023productqa}. These studies establish that neither product QA nor product-attribute hallucination is a new problem. Our narrower contribution is a controlled comparison of closed-book, fixed-retrieval, and bounded-agentic answer conditions using atomic claim labels together with coverage, abstention, latency, and cost outcomes. We do not claim a new general-purpose benchmark or isolate the agent loop from access to catalog evidence.
+
+We address three questions: (1) how do the three systems differ in supported, contradicted, and unsupported attribute claims; (2) how do coverage and abstention behave for missing fields and conversational follow-ups; and (3) what operational cost accompanies these outcomes?
 
 \section{Related Work}
-% TODO: Review conversational product QA, RAG/agentic retrieval, factuality evaluation, and catalog QA benchmarks.
+Jiang et al. detect unsupported attributes in LLM-enriched product listings using a screening and validation pipeline \citep{jiang2024hallucination}. Tangarajan et al. study context-aware e-commerce product QA with RAG and assess answer faithfulness and completeness \citep{tangarajan2025contextual}. E-commerce knowledge-grounded QA benchmarks such as ECKGBench examine factual questions over structured domain knowledge \citep{liu2025eckgbench}. ProductAgent and PROCLARE evaluate multi-turn product search and clarification behavior \citep{ye2025productagent}. EviBench studies evidence attribution and answerability, including missing or conflicting evidence, in multimodal product QA \citep{shan2026evibench}.
 
-\section{Benchmark and Annotation}
-% TODO: Document source snapshot, sampling, question authoring, evidence, splits, and agreement.
+These efforts overlap substantially with the motivation and components of our study. The evaluation here is deliberately limited to a product-held-out, text-only catalog setting and compares three answer-system conditions under atomic, product-attribute evidence labels. Our literature review is targeted rather than systematic; we will refresh it before making any priority claim. The study should be positioned as a focused empirical comparison complementary to these prior efforts.
 
-\section{Systems and Experimental Setup}
-% TODO: Describe matched direct, RAG, and agentic RAG conditions and reproducibility controls.
+\section{Data and Benchmark Construction}
+\subsection{Source and scope}
+We use product-listing metadata from Amazon Berkeley Objects (ABO), which provides product metadata under CC BY 4.0 \citep{collins2022abo}. We retain only the explicit structured attributes brand, color, material, item dimensions, and item weight. Localized fields are taken from the \texttt{en\_US} entry. We do not use images, reviews, price, or product-description prose as evidence. Our data release will preserve the required attribution, link the license, indicate transformations, and avoid redistributing the raw archive.
 
-\section{Metrics}
-% TODO: Define claim extraction, attribute support/contradiction, coverage, abstention, latency, and cost.
+\subsection{Sampling and splits}
+An eligible record has an \texttt{item\_id}, a deterministic category path from its deepest available \texttt{node} path, and at least two of the five target attributes. We select the two largest eligible category paths, breaking ties lexically, and require at least 100 eligible products in each. We use seeded reservoir sampling to select 100 products per category (seed 2027). Within each category, products are ranked by SHA-256 of the seed and item identifier; the first 20\% form the test set and the remainder the development set. Every question for a product inherits its product split. We report coverage and missingness for every target attribute in the sampled products.
+
+\subsection{Question candidates and human review}
+For each product, we generate at most one candidate of each applicable type: a single-attribute question, a two-attribute question, a multi-turn follow-up, and a question about a missing field. Missing catalog data means that the available source does not support an answer; it does not prove the product lacks that property. Templates are candidates for review, not a frozen benchmark. Reviewers correct unnatural or ambiguous wording and verify answerability, gold values, and evidence for every test item. Twenty percent of items are independently double-annotated, with disagreements adjudicated. We freeze the reviewed test file and its checksum before any system is evaluated on it.
+
+Each record stores the product identifier, category, split, question turns, raw and normalized gold values, units, source field paths, source-record hash, answerability, and expected abstention. The versioned JSONL schema and protocol are maintained with the research artifacts.
+
+\section{Systems and Experimental Controls}
+\paragraph{Direct.} The language model receives the dialogue and product identifier but no catalog record or retrieval result.
+\paragraph{Fixed RAG.} The same model receives the dialogue and top five results from a fixed lexical retriever over the sampled ABO records.
+\paragraph{Agentic RAG.} The same model can invoke product-search and attribute-lookup tools, with a maximum of three tool calls and four total steps.
+
+Across conditions, we hold the model version, answer format, decoding settings, and output-token cap constant. We log model identifier, prompt hash, token counts, latency, cost, retrieved evidence and ranks, and agent tool traces. Because only the direct condition lacks catalog evidence, this is a comparison of complete system configurations; it cannot attribute an observed difference solely to the agent loop. The product test set remains inaccessible to system development and prompt tuning.
+
+\section{Evaluation}
+Annotators decompose each response into atomic product-attribute claims and label each as \texttt{supported}, \texttt{contradicted}, \texttt{unsupported}, or \texttt{uncertain}; requested attributes not supplied are counted as omitted. A supported claim must match the source record semantically, allowing only documented normalization and reviewed aliases. An unsupported claim is not established by the available product evidence. Contradictions are claims that conflict with explicit source evidence.
+
+We report claim support precision, contradiction rate, unsupported-claim rate, answerable-attribute coverage, appropriate abstention on missing-field questions, and retrieval recall@5 for retrieval systems. Operational measures include median and 95th-percentile response latency, input/output tokens, API cost per conversation, and cost per supported attribute. We compare systems on identical test items, use product-level bootstrap confidence intervals, report effect sizes, and stratify results by attribute and question type. Retrieval misses and generation errors are analyzed separately. Automated judging, if used, is secondary and must be calibrated against the double-annotated human subset.
 
 \section{Results}
-% TODO: Add verified results only. Report uncertainty and paired comparisons.
+Results are not yet available. This section will be populated only after annotation, adjudication, test-set freezing, and completion of the planned runs. We will report denominators, uncertainty intervals, exclusions, and all planned conditions; we will not infer findings from candidate-generation or pilot data.
 
 \section{Discussion and Limitations}
-% TODO: Analyze error sources, deployment implications, dataset/judge limitations, and generalizability.
+The study's scope is constrained by two ABO categories, structured fields, and English localized values. Template-based candidate questions can introduce artifacts, and catalog omissions limit what can be judged. A closed-book system has less evidence than the retrieval systems, so the comparison reflects system-level trade-offs rather than a single-component ablation. Model and API versions may change, and automated judges may disagree with humans. Findings should not be generalized to images, reviews, product recommendation, all e-commerce domains, or arbitrary conversational search without further evaluation.
 
 \section{Conclusion}
-% TODO: Summarize evidence-supported conclusions and future work.
+We specify a product-held-out evaluation for attribute factuality in conversational product QA and a controlled comparison of direct, fixed-RAG, and bounded-agentic systems. The contribution and conclusions will be limited to results supported by the completed human-reviewed evaluation.
+
+\section*{Data and Code Availability}
+The study uses the publicly documented ABO metadata source under CC BY 4.0. The repository will provide the sampling and scoring code, configuration, provenance-aware derived annotations, and a record of required attribution. Raw dataset files are excluded from version control. Availability of reviewed benchmark records will follow the dataset license and the authors' release decision.
 
 \section*{Declaration on Generative AI}
-% TODO: Complete this declaration according to the CEUR-WS policy and the tools actually used during research and manuscript preparation.
-During the preparation of this work, the authors used [tool(s)] for [purpose(s)]. The authors reviewed and edited the content as needed and take full responsibility for the publication's content.
+During preparation, the authors used [tool(s)] for [purpose(s)]. The authors reviewed and edited the content and take responsibility for the publication's content. This declaration must be completed to reflect the tools actually used and the venue policy before submission.
 
 \bibliography{references}
 \end{document}

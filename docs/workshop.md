@@ -41,7 +41,7 @@ The site groups its topics into four areas:
 - Intervention/recovery: when to clarify, retrieve more, verify, correct, warn, abstain, refuse, or limit agent actions.
 - Red teaming/deployment evidence, incident analysis, production failures, negative results, and operational lessons.
 
-The project particularly fits grounding, conflicting evidence, error recovery, evaluation validity/controls, and reliability/latency measurement.
+The project particularly fits grounding across turns, uncertainty when product evidence is missing, evaluation validity and controls, and reliability/latency measurement. The benchmark does not inject conflicting evidence.
 
 ## Call for papers and contribution types
 

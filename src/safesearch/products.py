@@ -1,66 +1,76 @@
-"""Streaming readers and conservative normalizers for Amazon catalog metadata.
-
-Generated benchmark records can contain restricted source-derived text. Keep those
-records under the ignored data/ tree and do not publish them without rights review.
-"""
+"""Streaming catalog readers and structured attribute normalizers."""
 
 from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
 import random
 import re
+import tarfile
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any
 
-ATTRIBUTE_KEYS: dict[str, tuple[str, ...]] = {
-    "brand": ("brand",),
-    "color": ("color",),
-    "material": ("material",),
-    "dimensions": ("product dimensions", "item dimensions lxwxh", "item dimensions l x w x h"),
-    "weight": ("item weight",),
-    "compatibility": (
-        "compatible devices", "compatible with", "compatible phone models",
-        "compatible mountings", "motherboard compatability", "compatibility options",
-        "dishwasher compatible",
-    ),
-    "included_components": ("included components",),
-    "price_snapshot": ("price",),
-}
-
+ABO_ATTRIBUTES = ("brand", "color", "material", "dimensions", "weight")
 ATTRIBUTE_LABELS = {
-    "brand": "brand", "color": "color", "material": "material",
-    "dimensions": "dimensions", "weight": "weight", "compatibility": "compatibility",
-    "included_components": "included components", "price_snapshot": "price",
+    "brand": "brand",
+    "color": "color",
+    "material": "material",
+    "dimensions": "dimensions",
+    "weight": "weight",
 }
 
 
-def _open_text(path: Path) -> TextIO:
-    if path.suffix.lower() == ".gz":
-        return gzip.open(path, "rt", encoding="utf-8")
-    return path.open("r", encoding="utf-8")
+def _decode_lines(stream: Any, source_name: str) -> Iterator[tuple[int, dict[str, Any]]]:
+    for line_number, raw in enumerate(stream, start=1):
+        if not raw.strip():
+            continue
+        try:
+            record = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            message = exc.msg if isinstance(exc, json.JSONDecodeError) else "invalid UTF-8"
+            raise ValueError(f"{source_name}:{line_number}: invalid JSON: {message}") from exc
+        if not isinstance(record, dict):
+            raise TypeError(f"{source_name}:{line_number}: expected a JSON object")
+        yield line_number, record
 
 
-def iter_metadata(path: str | Path):
-    """Yield validated metadata objects with source line numbers, without loading all rows."""
+def iter_metadata(path: str | Path) -> Iterator[tuple[int, dict[str, Any], str]]:
+    """Yield (line number, JSON object, source member) from JSONL, gzip JSONL, or tar."""
     source = Path(path)
-    with _open_text(source) as stream:
-        for line_number, line in enumerate(stream, start=1):
-            if not line.strip():
-                continue
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{source}:{line_number}: invalid JSON: {exc.msg}") from exc
-            if not isinstance(record, dict):
-                raise TypeError(f"{source}:{line_number}: expected a JSON object")
-            yield line_number, record
+    if tarfile.is_tarfile(source):
+        with tarfile.open(source, mode="r:*") as archive:
+            for member in archive:
+                if not member.isfile() or not member.name.lower().endswith((".jsonl", ".jsonl.gz", ".json", ".json.gz")):
+                    continue
+                extracted = archive.extractfile(member)
+                if extracted is None:
+                    continue
+                source_member = f"{source.name}:{member.name}"
+                if member.name.lower().endswith(".gz"):
+                    with gzip.GzipFile(fileobj=extracted, mode="rb") as decompressed, \
+                            io.TextIOWrapper(decompressed, encoding="utf-8") as stream:
+                        yield from ((line, record, source_member) for line, record in
+                                    _decode_lines(stream, source_member))
+                else:
+                    with io.TextIOWrapper(extracted, encoding="utf-8") as stream:
+                        yield from ((line, record, source_member) for line, record in
+                                    _decode_lines(stream, source_member))
+        return
+
+    if source.suffix.lower() == ".gz":
+        with gzip.open(source, "rt", encoding="utf-8") as stream:
+            yield from ((line, record, source.name) for line, record in _decode_lines(stream, source.name))
+    else:
+        with source.open("r", encoding="utf-8") as stream:
+            yield from ((line, record, source.name) for line, record in _decode_lines(stream, source.name))
 
 
 def clean_value(value: Any) -> str | None:
-    """Convert a source value to a whitespace-normalized string without inference."""
+    """Convert a scalar or structured value to a compact string, without inference."""
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (list, tuple)):
@@ -72,106 +82,218 @@ def clean_value(value: Any) -> str | None:
     return text or None
 
 
-def normalize_attributes(record: dict[str, Any]) -> dict[str, dict[str, str | None]]:
-    """Map explicit structured source fields; never mine descriptions or feature prose."""
-    details = record.get("details")
-    details = details if isinstance(details, dict) else {}
-    keyed = {re.sub(r"\s+", " ", str(key)).strip().lower(): (str(key), value)
-             for key, value in details.items()}
+def _localized_value(values: Any, language: str = "en_US") -> tuple[str | None, str | None]:
+    if not isinstance(values, list):
+        return None, None
+    for entry in values:
+        if not isinstance(entry, dict) or entry.get("language_tag") != language:
+            continue
+        raw = clean_value(entry.get("value"))
+        standardized = clean_value(entry.get("standardized_values"))
+        return raw, standardized or raw
+    return None, None
+
+
+def _abo_fact(raw: str | None, normalized: str | None, source_path: str,
+              unit: str | None = None) -> dict[str, str | None] | None:
+    if not raw or not normalized:
+        return None
+    return {
+        "raw_value": raw,
+        "normalized_value": normalized,
+        "unit": unit,
+        "source_path": source_path,
+    }
+
+
+def normalize_abo_attributes(record: dict[str, Any]) -> dict[str, dict[str, str | None]]:
+    """Read only ABO's explicit structured fields and English localized values."""
     result: dict[str, dict[str, str | None]] = {}
-    for attribute, aliases in ATTRIBUTE_KEYS.items():
-        found: tuple[str, Any] | None = None
-        if attribute == "price_snapshot":
-            value = clean_value(record.get("price"))
+    for attribute in ("brand", "color", "material"):
+        raw, normalized = _localized_value(record.get(attribute))
+        fact = _abo_fact(raw, normalized, attribute)
+        if fact:
+            result[attribute] = fact
+
+    dimensions = record.get("item_dimensions")
+    if isinstance(dimensions, dict):
+        parts_raw: list[str] = []
+        parts_normalized: list[str] = []
+        units: set[str] = set()
+        for axis in ("height", "length", "width"):
+            measure = dimensions.get(axis)
+            if not isinstance(measure, dict):
+                continue
+            raw_value = clean_value(measure.get("value"))
+            raw_unit = clean_value(measure.get("unit"))
+            value = raw_value
+            unit = raw_unit
+            normalized = measure.get("normalized_value")
+            if isinstance(normalized, dict):
+                value = clean_value(normalized.get("value")) or value
+                unit = clean_value(normalized.get("unit")) or unit
+            if raw_value:
+                parts_raw.append(f"{axis}={raw_value}{' ' + raw_unit if raw_unit else ''}")
             if value:
-                found = ("price", record["price"])
-        else:
-            for alias in aliases:
-                if alias in keyed and clean_value(keyed[alias][1]):
-                    found = keyed[alias]
-                    break
-        if not found:
-            continue
-        source_key, raw = found
-        raw_text = clean_value(raw)
-        if not raw_text:
-            continue
-        unit = None
-        if attribute == "price_snapshot":
-            unit = "USD at source crawl time" if re.search(r"\$|USD", raw_text, re.IGNORECASE) else None
-        elif attribute == "dimensions":
-            match = re.search(r"\b(inches?|in|centimeters?|cm|millimeters?|mm|feet|ft)\b", raw_text, re.IGNORECASE)
-            unit = match.group(0) if match else None
-        elif attribute == "weight":
-            match = re.search(r"\b(pounds?|lbs?|ounces?|oz|kilograms?|kg|grams?|g)\b", raw_text, re.IGNORECASE)
-            unit = match.group(0) if match else None
-        result[attribute] = {
-            "raw_value": raw_text,
-            "normalized_value": raw_text,
-            "unit": unit,
-            "source_path": f"details.{source_key}" if attribute != "price_snapshot" else "price",
-        }
+                parts_normalized.append(f"{axis}={value}{' ' + unit if unit else ''}")
+                if unit:
+                    units.add(unit)
+        if parts_raw:
+            unit_value = ", ".join(sorted(units)) if units else None
+            fact = _abo_fact("; ".join(parts_raw), "; ".join(parts_normalized), "item_dimensions", unit_value)
+            if fact:
+                result["dimensions"] = fact
+
+    weights = record.get("item_weight")
+    if isinstance(weights, list) and weights:
+        weight = weights[0]
+        if isinstance(weight, dict):
+            raw_value = clean_value(weight.get("value"))
+            unit = clean_value(weight.get("unit"))
+            normalized = weight.get("normalized_value")
+            if isinstance(normalized, dict):
+                normalized_value = clean_value(normalized.get("value")) or raw_value
+                unit = clean_value(normalized.get("unit")) or unit
+            else:
+                normalized_value = raw_value
+            raw = f"{raw_value}{' ' + unit if raw_value and unit else ''}" if raw_value else None
+            norm = f"{normalized_value}{' ' + unit if normalized_value and unit else ''}" if normalized_value else None
+            fact = _abo_fact(raw, norm, "item_weight", unit)
+            if fact:
+                result["weight"] = fact
     return result
 
 
-def sample_metadata(path: str | Path, category: str, limit: int, seed: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Use seeded reservoir sampling; deduplicate by parent_asin and retain safe provenance."""
-    if limit < 1:
-        raise ValueError("sample limit must be positive")
+def category_for_abo_record(record: dict[str, Any]) -> str | None:
+    """Choose a deterministic deepest ABO node path for products with multiple nodes."""
+    nodes = record.get("node")
+    if not isinstance(nodes, list):
+        return None
+    paths = []
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        path = clean_value(node.get("node_name") or node.get("path"))
+        if path:
+            normalized_path = path.strip("/")
+            # ABO also contains a generic /Categories root node; it is not a usable
+            # product category for category-stratified sampling.
+            if len([segment for segment in normalized_path.split("/") if segment]) >= 2:
+                paths.append(normalized_path)
+    if not paths:
+        return None
+    return min(paths, key=lambda path: (-path.count("/"), path.casefold()))
+
+
+def _record_hash(record: dict[str, Any]) -> str:
+    payload = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _file_hash(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sample_abo_metadata(
+    path: str | Path,
+    per_category: int = 100,
+    seed: int = 2027,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Audit ABO categories, then seeded-reservoir-sample the two largest eligible ones."""
+    if per_category < 1:
+        raise ValueError("per_category must be positive")
     source = Path(path)
-    rng = random.Random(f"{seed}:{category}")
-    reservoir: list[dict[str, Any]] = []
+    category_counts: Counter[str] = Counter()
     seen: set[str] = set()
-    eligible = 0
-    missing_id = 0
-    duplicates = 0
-    for line_number, record in iter_metadata(source):
-        product_id = clean_value(record.get("parent_asin"))
+    missing_ids = 0
+    duplicate_ids = 0
+
+    for _, record, _ in iter_metadata(source):
+        product_id = clean_value(record.get("item_id"))
         if not product_id:
-            missing_id += 1
+            missing_ids += 1
             continue
         if product_id in seen:
-            duplicates += 1
+            duplicate_ids += 1
             continue
         seen.add(product_id)
-        attributes = normalize_attributes(record)
-        if not attributes:
+        if len(normalize_abo_attributes(record)) < 2:
             continue
-        eligible += 1
+        category = category_for_abo_record(record)
+        if category:
+            category_counts[category] += 1
+
+    selected_categories = [category for category, count in sorted(
+        category_counts.items(), key=lambda item: (-item[1], item[0].casefold(), item[0])
+    ) if count >= per_category][:2]
+    if len(selected_categories) != 2:
+        raise ValueError(
+            f"ABO source has only {len(selected_categories)} categories with at least "
+            f"{per_category} eligible products; two are required"
+        )
+
+    reservoirs: dict[str, list[dict[str, Any]]] = {category: [] for category in selected_categories}
+    rngs = {category: random.Random(f"{seed}:{category}") for category in selected_categories}
+    eligible_seen: Counter[str] = Counter()
+    seen.clear()
+    for line_number, record, source_member in iter_metadata(source):
+        product_id = clean_value(record.get("item_id"))
+        if not product_id or product_id in seen:
+            continue
+        seen.add(product_id)
+        category = category_for_abo_record(record)
+        if category not in reservoirs:
+            continue
+        attributes = normalize_abo_attributes(record)
+        if len(attributes) < 2:
+            continue
+        eligible_seen[category] += 1
         item = {
             "product_id": product_id,
             "category": category,
-            "source_file": source.name,
+            "source_file": source_member,
             "source_line": line_number,
-            "source_record_sha256": hashlib.sha256(
-                json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            ).hexdigest(),
+            "source_record_sha256": _record_hash(record),
             "attributes": attributes,
         }
-        if len(reservoir) < limit:
+        reservoir = reservoirs[category]
+        if len(reservoir) < per_category:
             reservoir.append(item)
         else:
-            index = rng.randrange(eligible)
-            if index < limit:
+            index = rngs[category].randrange(eligible_seen[category])
+            if index < per_category:
                 reservoir[index] = item
-    reservoir.sort(key=lambda item: item["product_id"])
-    field_counts = Counter(attribute for item in reservoir for attribute in item["attributes"])
+
+    products = [product for category in selected_categories for product in reservoirs[category]]
+    products.sort(key=lambda product: (product["category"], product["product_id"]))
     report = {
+        "dataset": "Amazon Berkeley Objects (ABO)",
+        "license": "CC BY 4.0; attribution required",
         "source_file": source.name,
-        "records_with_stable_ids": len(seen),
-        "records_missing_parent_asin": missing_id,
-        "duplicate_parent_asin_records_skipped": duplicates,
-        "eligible_records_with_any_target_attribute": eligible,
-        "sampled_products": len(reservoir),
-        "sample_limit": limit,
-        "sampling": "seeded reservoir sample over input rows with a stable parent_asin and >=1 target attribute",
+        "source_archive_sha256": _file_hash(source),
+        "eligible_product_count": sum(category_counts.values()),
+        "unique_product_ids_seen": len(seen),
+        "missing_item_id_records": missing_ids,
+        "duplicate_item_id_records_skipped": duplicate_ids,
+        "selected_categories": selected_categories,
+        "category_selection_rule": "two largest non-root node paths (>=2 path segments) with >=2 structured target attributes and at least per_category products; ties by path",
         "seed": seed,
-        "attribute_nonmissing_counts_in_sample": dict(sorted(field_counts.items())),
-        "attribute_missing_counts_in_sample": {
-            name: len(reservoir) - field_counts[name] for name in ATTRIBUTE_KEYS
+        "per_category_limit": per_category,
+        "split_key": "item_id",
+        "attribute_nonmissing_counts": {
+            category: {
+                attribute: sum(attribute in product["attributes"] for product in reservoirs[category])
+                for attribute in ABO_ATTRIBUTES
+            }
+            for category in selected_categories
         },
+        "sampled_products_per_category": {category: len(reservoirs[category]) for category in selected_categories},
     }
-    return reservoir, report
+    return products, report
 
 
 def split_for_product(product_id: str, seed: int, test_fraction: float) -> str:
@@ -183,14 +305,23 @@ def split_for_product(product_id: str, seed: int, test_fraction: float) -> str:
     return "test" if value < test_fraction else "development"
 
 
-def seeded_pairs(products: list[dict[str, Any]], seed: int) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-    """Pair products within category and split, reproducibly, without cross-split leakage."""
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for item in products:
-        groups.setdefault((item["category"], item["split"]), []).append(item)
-    pairs = []
-    for key in sorted(groups):
-        group = sorted(groups[key], key=lambda item: item["product_id"])
-        random.Random(f"{seed}:{key[0]}:{key[1]}").shuffle(group)
-        pairs.extend(zip(group[::2], group[1::2]))
-    return pairs
+def assign_product_splits(
+    products: list[dict[str, Any]], seed: int, test_fraction: float
+) -> None:
+    """Assign an exact product-level split ratio within each category by seeded hash rank."""
+    if not 0 < test_fraction < 1:
+        raise ValueError("test_fraction must be between 0 and 1")
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for product in products:
+        groups.setdefault(product["category"], []).append(product)
+    for rows in groups.values():
+        ranked = sorted(
+            rows,
+            key=lambda product: hashlib.sha256(
+                f"{seed}:{product['product_id']}".encode()
+            ).digest(),
+        )
+        test_count = max(1, min(len(ranked) - 1, round(len(ranked) * test_fraction)))
+        test_ids = {product["product_id"] for product in ranked[:test_count]}
+        for product in rows:
+            product["split"] = "test" if product["product_id"] in test_ids else "development"

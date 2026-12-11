@@ -85,12 +85,14 @@ def validate_file(path: str | Path, require_reviewed_test: bool = False) -> list
                 if not isinstance(annotation, dict):
                     errors.append(f"line {line_number}: versioned record needs annotation object")
                 elif require_reviewed_test and record.get("split") == "test":
-                    if annotation.get("status") not in {"reviewed", "adjudicated"}:
+                    is_reviewed = annotation.get("status") in {"reviewed", "adjudicated"}
+                    if not is_reviewed:
                         errors.append(f"line {line_number}: test example is not human-reviewed")
-                    for field in ("reviewer_id", "reviewed_at", "naturalness", "answerability_correct",
-                                  "gold_correct", "evidence_sufficient"):
-                        if annotation.get(field) is None:
-                            errors.append(f"line {line_number}: reviewed test annotation needs {field}")
+                    else:
+                        for field in ("reviewer_id", "reviewed_at", "naturalness", "answerability_correct",
+                                      "gold_correct", "evidence_sufficient"):
+                            if annotation.get(field) is None:
+                                errors.append(f"line {line_number}: reviewed test annotation needs {field}")
     except (OSError, ValueError, TypeError) as exc:
         errors.append(str(exc))
     return errors

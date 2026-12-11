@@ -1,5 +1,7 @@
 # Amazon Reviews 2023 metadata pilot
 
+> Archived pilot for an earlier project design. The current study uses ABO instead; these figures and the legacy audit script do not inform the ABO sample or results.
+
 ## Decision
 
 **Conditional go:** the team downloaded a small local-only metadata pilot for non-commercial research planning. **Hold:** do not scale collection or publicly redistribute source rows, product text, or text-derived benchmark content until the institution reviews applicable rights or the team obtains written permission. The dataset maintainers do not assign a license or dictate usage terms. Their statement that the release is primarily for research, and a separate response to one thesis-use question, do not grant a general redistribution license.

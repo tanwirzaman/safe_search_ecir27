@@ -1,6 +1,6 @@
-# Evaluating Attribute-Level Hallucinations in LLM-Powered E-Commerce Conversational Search
+# How Much Does Retrieval Reduce Attribute-Level Hallucination in Conversational Product QA?
 
-Research project targeting the SAFE-SEARCH workshop at ECIR 2027. The study compares direct LLM answering, retrieval-augmented generation (RAG), and agentic RAG on product-grounded conversational questions, measuring attribute-level factuality alongside latency and cost.
+Research project targeting the SAFE-SEARCH workshop at ECIR 2027. The study compares closed-book direct LLM answering, fixed RAG, and bounded agentic RAG on text-only, product-grounded conversations. It measures support and contradiction of atomic product-attribute claims, coverage, abstention, latency, and cost. The candidate question set is an evaluation instrument, not a claim of a new general benchmark.
 
 ## Workshop and submission
 
@@ -19,14 +19,14 @@ The workshop emphasizes multi-turn safety and robustness, accountability and res
 
 ## Research plan
 
-The working study plan is in [`docs/research_plan.md`](docs/research_plan.md); the 3–4 week execution schedule is in [`docs/timeline.md`](docs/timeline.md). The protocol is deliberately framed as a proposal until data selection, annotation, and experiments have been completed. Do not report expected outcomes as findings.
+The working study plan is in [`docs/research_plan.md`](docs/research_plan.md); the overlap review is in [`docs/related_work.md`](docs/related_work.md); the schedule is in [`docs/timeline.md`](docs/timeline.md); and the reproducible source audit is in [`docs/data_audit.md`](docs/data_audit.md). The literature review found strong adjacent work, so the study makes a narrow system-comparison contribution and no “first benchmark” claim. The protocol remains a proposal until question review and experiments are complete. Do not report expected outcomes as findings.
 
-Initial design:
+Study design:
 
-1. Build a product-grounded question/answer benchmark from public product metadata (Amazon Reviews 2023 is the current candidate), with source-backed attribute values, conversational follow-ups, and explicit answerability/abstention cases.
-2. Compare a direct LLM baseline, a fixed retriever + LLM RAG baseline, and an agentic RAG system under matched model, evidence, token, and tool budgets where possible.
-3. Evaluate claim/attribute support, contradiction, unsupported claims, coverage, abstention, and evidence citation, plus end-to-end latency and cost.
-4. Report dataset provenance, category/split construction, annotation agreement, judge calibration, uncertainty, and reproducible run configuration.
+1. Use text metadata from [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html), licensed CC BY 4.0; include attribution and changes. The planned sample is 100 products from each of the two largest eligible ABO node paths.
+2. Compare closed-book direct answering, fixed lexical RAG (`top_k=5`), and agentic RAG (up to three calls/four steps) using the same model and answer settings.
+3. Human-review single-attribute, two-attribute, follow-up, and missing-field abstention candidates; freeze test products by ID before evaluation.
+4. Measure atomic claim support/contradiction, coverage, abstention, retrieval quality, latency, and API cost. Report uncertainty and separate retrieval failures from generation failures.
 
 ## Repository layout
 
@@ -51,7 +51,7 @@ python -m pip install -e ".[dev]"
 Copy-Item .env.example .env
 ```
 
-No model provider is required for the data utilities. Add credentials only to `.env`; do not commit them. No Amazon dataset is downloaded by setup. Read `docs/dataset_protocol.md` first, verify the dataset's current access terms and permitted redistribution, then place files under `data/raw/`.
+No model provider is required for data utilities. Add credentials only to `.env`; do not commit them. Read `docs/dataset_protocol.md`, download the ABO listing archive from the official dataset page into ignored `data/raw/abo/`, and retain the CC BY 4.0 attribution details. The earlier Amazon Reviews 2023 pilot remains outside this study pending a separate rights review.
 
 ## Quick start
 
@@ -63,18 +63,16 @@ python -m unittest discover -s tests -v
 
 The example files are synthetic and are only for validating the scaffold. They are not experimental observations.
 
-To generate local benchmark candidates from the authorized pilot, run:
+To generate local benchmark candidates from the ABO listing archive, run:
 
 ```powershell
-safesearch build-candidates `
-  --input Electronics=data/raw/pilot/Electronics_first500.jsonl `
-  --input Home_and_Kitchen=data/raw/pilot/Home_and_Kitchen_first500.jsonl `
-  --max-products 500 --seed 2027 --test-fraction 0.2 `
+safesearch build-candidates --abo-listings data/raw/abo/abo-listings.tar `
+  --per-category 100 --seed 2027 --test-fraction 0.2 `
   --output data/interim/candidates.jsonl
 safesearch validate-benchmark data/interim/candidates.jsonl
 ```
 
-Candidate JSONL and its aggregate `.report.json` are ignored local artifacts. The report keeps counts and missingness only. **Do not evaluate on generated test candidates:** human review and rights review must be completed first. Use `--require-reviewed-test` as the evaluation gate after annotation.
+Candidate JSONL and its aggregate `.report.json` are ignored local artifacts. The report keeps aggregate counts and missingness only. **Do not evaluate on generated test candidates:** every test item must be human-reviewed first. Use `--require-reviewed-test` and `freeze-test` as the evaluation gate after annotation.
 
 ## Reproducibility and integrity
 
@@ -84,4 +82,4 @@ Candidate JSONL and its aggregate `.report.json` are ignored local artifacts. Th
 
 ## Status
 
-Project scaffold only: no benchmark, model runs, or empirical results have been produced yet.
+The ABO normalizer, reproducible sampler, candidate builder, and evaluation review gates are implemented. The official 83 MB archive was audited and produced a 200-product, two-category sample with 651 pending question candidates. Human review and test freezing remain outstanding. No model runs or empirical results have been produced.

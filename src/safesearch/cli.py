@@ -7,7 +7,7 @@ import json
 import sys
 
 from safesearch.benchmark import freeze_test_file, validate_file
-from safesearch.build_benchmark import build_candidates, write_candidates
+from safesearch.build_benchmark import build_abo_candidates, write_candidates
 from safesearch.metrics import summarize_file
 
 
@@ -18,10 +18,10 @@ def main() -> None:
     validate.add_argument("path")
     validate.add_argument("--require-reviewed-test", action="store_true",
                           help="fail unless every test candidate is marked human-reviewed")
-    build = commands.add_parser("build-candidates", help="sample metadata and create local QA candidates")
-    build.add_argument("--input", action="append", required=True, metavar="CATEGORY=PATH",
-                       help="metadata JSONL or .jsonl.gz source; repeat once per category")
-    build.add_argument("--max-products", type=int, default=500)
+    build = commands.add_parser("build-candidates", help="sample ABO metadata and create local QA candidates")
+    build.add_argument("--abo-listings", required=True,
+                       help="local ABO listings archive (.tar) or JSONL/.jsonl.gz metadata")
+    build.add_argument("--per-category", type=int, default=100)
     build.add_argument("--seed", type=int, default=2027)
     build.add_argument("--test-fraction", type=float, default=0.2)
     build.add_argument("--output", default="data/interim/candidates.jsonl")
@@ -39,15 +39,9 @@ def main() -> None:
             raise SystemExit(1)
         print(f"Valid benchmark: {args.path}")
     elif args.command == "build-candidates":
-        inputs = []
-        for value in args.input:
-            category, separator, path = value.partition("=")
-            if not separator or not category.strip() or not path.strip():
-                parser.error(f"invalid --input {value!r}; use CATEGORY=PATH")
-            inputs.append((category.strip(), path.strip()))
         try:
-            records, report = build_candidates(
-                inputs, max_products=args.max_products, seed=args.seed,
+            records, report = build_abo_candidates(
+                args.abo_listings, per_category=args.per_category, seed=args.seed,
                 test_fraction=args.test_fraction,
             )
             write_candidates(records, report, args.output)

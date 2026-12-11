@@ -4,8 +4,8 @@ The workshop paper deadline is 15 January 2027 AoE. Starting 10 December leaves 
 
 | Week | Target | Exit criterion |
 |---|---|---|
-| 1 (Dec 10–16) | Related-work scan; confirm dataset terms and category availability; freeze scope, questions, and protocol; environment and sample-data parser | Signed-off protocol decisions and pilot sample manifest |
-| 2 (Dec 17–23) | Build product sample and benchmark; author/verify questions and source evidence; establish annotation guide | Development benchmark complete; held-out set frozen |
+| 1 (Dec 10–16) | Finish overlap review; download and audit licensed ABO metadata; freeze scope, category rule, questions, and protocol | ABO provenance/coverage report and signed-off study protocol (completed Dec 10) |
+| 2 (Dec 17–23) | Sample 200 products; build and human-review candidate questions; double-annotate 20%; freeze test split | Reviewed development set and checksum-frozen, human-reviewed test set |
 | 3 (Dec 24–30) | Implement direct, RAG, and bounded agentic systems; run pilot; calibrate claim annotation and costs | End-to-end pilot and stable scoring pipeline |
 | 4 (Dec 31–Jan 6) | Run main experiments, double annotation, adjudication, statistical analysis | Frozen results, logs, tables, and limitations |
 | Buffer (Jan 7–14) | Draft/revise paper, blind review, format, reproducibility and submission checks | Upload-ready PDF and OpenReview metadata |

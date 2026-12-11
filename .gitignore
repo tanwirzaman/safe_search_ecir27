@@ -23,6 +23,8 @@ data/processed/**
 outputs/runs/**
 outputs/models/**
 outputs/indexes/**
+outputs/*.pptx
+.codex-presentation-build/
 tmp/pdfs/
 *.sqlite
 *.db

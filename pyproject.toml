@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "safe-search-ecir27"
 version = "0.1.0"
-description = "Reproducible evaluation of attribute-level hallucinations in e-commerce conversational search"
+description = "Attribute-level factuality evaluation for conversational product question answering"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
