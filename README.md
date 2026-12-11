@@ -63,6 +63,19 @@ python -m unittest discover -s tests -v
 
 The example files are synthetic and are only for validating the scaffold. They are not experimental observations.
 
+To generate local benchmark candidates from the authorized pilot, run:
+
+```powershell
+safesearch build-candidates `
+  --input Electronics=data/raw/pilot/Electronics_first500.jsonl `
+  --input Home_and_Kitchen=data/raw/pilot/Home_and_Kitchen_first500.jsonl `
+  --max-products 500 --seed 2027 --test-fraction 0.2 `
+  --output data/interim/candidates.jsonl
+safesearch validate-benchmark data/interim/candidates.jsonl
+```
+
+Candidate JSONL and its aggregate `.report.json` are ignored local artifacts. The report keeps counts and missingness only. **Do not evaluate on generated test candidates:** human review and rights review must be completed first. Use `--require-reviewed-test` as the evaluation gate after annotation.
+
 ## Reproducibility and integrity
 
 - Keep raw data, credentials, model responses, and large vector indexes out of Git. Track schemas, configs, code, aggregate tables, and a data manifest with source URL, access date, and checksums.

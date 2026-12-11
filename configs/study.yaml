@@ -9,6 +9,10 @@ data:
   max_products_per_domain: 500
   splits: [development, test]
   seed: 2027
+  test_fraction: 0.2
+  sampling: seeded reservoir over locally authorized metadata rows with stable parent_asin and at least one target attribute
+  split_key: parent_asin
+  split_method: sha256(seed + ':' + parent_asin)
   include_reviews_as_evidence: false
   include_images: false
 
@@ -30,6 +34,8 @@ benchmark:
     - compatibility
     - included_components
     - price_snapshot
+  schema_version: 1.0.0
+  annotation_status_required_for_test: reviewed
 
 systems:
   shared_model: ""
