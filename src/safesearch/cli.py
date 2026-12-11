@@ -5,12 +5,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from safesearch.benchmark import freeze_test_file, validate_file
 from safesearch.build_benchmark import build_abo_candidates, write_candidates
-from safesearch.metrics import summarize_file
 from safesearch.review import export_test_pair_review_queue
 from safesearch.runners import DEFAULT_MODEL, RunnerError, run_systems
+from safesearch.scoring import join_run_file, summarize_run_file, write_paper_tables
 
 
 def main() -> None:
@@ -40,6 +41,15 @@ def main() -> None:
     review.add_argument("--double-annotation-fraction", type=float, default=0.2)
     scores = commands.add_parser("summarize-scores", help="aggregate annotated score JSONL")
     scores.add_argument("path")
+    scores.add_argument("--summary-output", help="optional machine-readable JSON summary path")
+    scores.add_argument("--tables-dir", help="optional directory for paper-ready CSV tables")
+    scores.add_argument("--allow-fixtures", action="store_true",
+                        help="allow explicitly marked synthetic fixtures for smoke checks only")
+    join = commands.add_parser("join-runs", help="join system runs to candidate metadata and evidence")
+    join.add_argument("--runs", required=True, help="system run JSONL")
+    join.add_argument("--benchmark", required=True, help="candidate or frozen benchmark JSONL")
+    join.add_argument("--output", default="outputs/scores/joined.jsonl",
+                      help="ignored joined score JSONL output")
     run = commands.add_parser("run-systems", help="run direct, fixed-RAG, and bounded agentic-RAG conditions")
     run.add_argument("--benchmark", required=True, help="candidate JSONL or a frozen test-only JSONL")
     run.add_argument("--output", default="outputs/runs/run.jsonl", help="ignored JSONL run output")
@@ -93,8 +103,22 @@ def main() -> None:
         print("Human review is pending; do not freeze or evaluate the test set.")
     elif args.command == "summarize-scores":
         try:
-            print(json.dumps(summarize_file(args.path), indent=2, sort_keys=True))
+            summary = summarize_run_file(args.path, allow_fixtures=args.allow_fixtures)
+            rendered = json.dumps(summary, indent=2, sort_keys=True)
+            if args.summary_output:
+                destination = Path(args.summary_output)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_text(rendered + "\n", encoding="utf-8")
+            if args.tables_dir:
+                write_paper_tables(summary, args.tables_dir)
+            print(rendered)
         except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.command == "join-runs":
+        try:
+            print(json.dumps(join_run_file(args.runs, args.benchmark, args.output),
+                             indent=2, sort_keys=True))
+        except (OSError, ValueError, TypeError) as exc:
             parser.error(str(exc))
     elif args.command == "run-systems":
         try:

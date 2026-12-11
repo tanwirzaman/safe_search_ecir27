@@ -21,6 +21,7 @@ data/interim/**
 data/processed/**
 !data/**/.gitkeep
 outputs/runs/**
+outputs/scores/**
 outputs/models/**
 outputs/indexes/**
 outputs/*.pptx

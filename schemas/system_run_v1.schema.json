@@ -26,7 +26,26 @@
     "prompt_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "config_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "response_text": {"type": ["string", "null"]},
-    "claims": {"type": "array"},
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["attribute", "status"],
+        "properties": {
+          "claim_id": {"type": "string"},
+          "attribute": {"type": "string", "minLength": 1},
+          "value": {"type": ["string", "null"]},
+          "unit": {"type": ["string", "null"]},
+          "claim_text": {"type": "string"},
+          "status": {"enum": ["supported", "contradicted", "unsupported", "uncertain", "omitted"]},
+          "evidence_ids": {"type": "array", "items": {"type": "string"}},
+          "cross_turn_leakage": {"type": "boolean"}
+        },
+        "additionalProperties": true
+      }
+    },
+    "annotation_status": {"enum": ["pending", "reviewed", "adjudicated"]},
+    "abstained": {"type": ["boolean", "null"]},
     "latency_ms": {"type": "number", "minimum": 0},
     "input_tokens": {"type": ["integer", "null"], "minimum": 0},
     "output_tokens": {"type": ["integer", "null"], "minimum": 0},

@@ -64,14 +64,16 @@ No model provider is required for data utilities or the deterministic runner fix
 
 ```powershell
 safesearch validate-benchmark data/examples/benchmark.jsonl
-safesearch summarize-scores data/examples/scores.jsonl
 safesearch run-systems --benchmark data/examples/benchmark.jsonl --split development --dry-run --output outputs/runs/fixture.jsonl
+safesearch summarize-scores data/examples/scores.jsonl --allow-fixtures
 python -m unittest discover -s tests -v
 ```
 
-The example files and deterministic dry-run responses are synthetic. They only check runner wiring and output shape; they are not experimental observations.
+The example files and deterministic dry-run responses are synthetic. The explicit `--allow-fixtures` option is only for checking score-pipeline wiring; fixture data are not experimental observations and are blocked from score summaries by default.
 
 See [`docs/system_runners.md`](docs/system_runners.md) for provider/model settings, pricing assumptions, live-run commands, run manifests, and the frozen-test gate. The runner uses `gpt-6.2-sol` through the OpenAI Responses API as the initial model configuration; freeze and recheck the actual model ID and current pricing before evaluation.
+
+See [`docs/metric_scoring.md`](docs/metric_scoring.md) for the run-to-benchmark join, human claim labels, denominators, bootstrap analysis, operational metrics, and paper-table export commands.
 
 To generate local benchmark candidates from the ABO listing archive, run:
 
@@ -92,4 +94,4 @@ Candidate JSONL and its aggregate `.report.json` are ignored local artifacts. Th
 
 ## Status
 
-The ABO normalizer, reproducible sampler, schema 1.1.0 matched-pair candidate builder, pair validation, direct/RAG/agentic-RAG runners, and evaluation review gates are implemented. The current local build contains 200 sampled products and 1,000 candidates, including 200 matched pairs (40 test pairs). See [`docs/data_audit.md`](docs/data_audit.md) for the updated aggregate audit. Candidate JSONL, run outputs, and manifests stay ignored. Human review and test freezing remain outstanding, and no live model runs or empirical results have been produced.
+The ABO normalizer, reproducible sampler, schema 1.1.0 matched-pair candidate builder, pair validation, direct/RAG/agentic-RAG runners, human review queue, run-to-candidate scoring join, and metric/table generation are implemented. The current local build contains 200 sampled products and 1,000 candidates, including 200 matched pairs (40 test pairs). See [`docs/data_audit.md`](docs/data_audit.md) for the aggregate audit and [`docs/metric_scoring.md`](docs/metric_scoring.md) for analysis rules. Candidate JSONL, run outputs, and manifests stay ignored. Human review and test freezing remain outstanding, and no live model runs or empirical results have been produced.

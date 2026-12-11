@@ -53,3 +53,5 @@ safesearch run-systems `
 ```
 
 The fixture is only for checking wiring and output shape. It is not a network/API request or model run and must never be reported as a study result. Its manifest counts deterministic fixture calls separately from live API requests.
+
+After a real run, use `safesearch join-runs` to attach candidate metadata, gold attributes, and evidence provenance. Human-label claims and response abstention before calling `safesearch summarize-scores`; see [`metric_scoring.md`](metric_scoring.md) for status definitions, denominator rules, bootstrap intervals, and aggregate table exports. Synthetic fixtures are blocked from score summaries unless the explicit smoke-check flag is used.
