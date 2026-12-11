@@ -1,6 +1,6 @@
 project:
   id: ecir27-safe-search-attribute-hallucinations
-  title: "Can Earlier Product Answers Lead to Unsupported Claims About Missing Attributes?"
+  title: "When Correct Product Answers Lead to Unsupported Follow-Ups: Testing Cross-Turn Attribute Spillover for Missing Catalog Fields"
   status: protocol-draft
 
 data:

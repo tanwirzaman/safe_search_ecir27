@@ -2,7 +2,7 @@
 
 ## Working title and contribution
 
-**Can Earlier Product Answers Lead to Unsupported Claims About Missing Attributes?**
+**When Correct Product Answers Lead to Unsupported Follow-Ups: Testing Cross-Turn Attribute Spillover for Missing Catalog Fields**
 
 This study investigates whether a correct answer about one product attribute in an earlier turn increases unsupported claims when a later question asks about a different attribute that is missing from the available catalog record. It tests whether bounded attribute lookup reduces this cross-turn effect compared with fixed retrieval. The study builds on established product QA, product-attribute hallucination, and multi-turn RAG research; it is not a claim that those problems or benchmarks are new.
 
