@@ -9,6 +9,7 @@ import sys
 from safesearch.benchmark import freeze_test_file, validate_file
 from safesearch.build_benchmark import build_abo_candidates, write_candidates
 from safesearch.metrics import summarize_file
+from safesearch.review import export_test_pair_review_queue
 from safesearch.runners import DEFAULT_MODEL, RunnerError, run_systems
 
 
@@ -29,6 +30,14 @@ def main() -> None:
     freeze = commands.add_parser("freeze-test", help="snapshot a fully reviewed test split")
     freeze.add_argument("source")
     freeze.add_argument("--output", default="data/processed/test_frozen.jsonl")
+    review = commands.add_parser(
+        "export-review-queue", help="prepare a human review CSV for held-out matched pairs"
+    )
+    review.add_argument("--benchmark", required=True, help="candidate benchmark JSONL")
+    review.add_argument("--output", default="data/interim/test_pair_review.csv",
+                        help="ignored CSV output path")
+    review.add_argument("--seed", type=int, default=2027)
+    review.add_argument("--double-annotation-fraction", type=float, default=0.2)
     scores = commands.add_parser("summarize-scores", help="aggregate annotated score JSONL")
     scores.add_argument("path")
     run = commands.add_parser("run-systems", help="run direct, fixed-RAG, and bounded agentic-RAG conditions")
@@ -72,6 +81,16 @@ def main() -> None:
         except (OSError, ValueError, TypeError) as exc:
             parser.error(str(exc))
         print(json.dumps(manifest, indent=2, sort_keys=True))
+    elif args.command == "export-review-queue":
+        try:
+            report = export_test_pair_review_queue(
+                args.benchmark, args.output, seed=args.seed,
+                double_annotation_fraction=args.double_annotation_fraction,
+            )
+        except (OSError, ValueError, TypeError) as exc:
+            parser.error(str(exc))
+        print(json.dumps(report, indent=2, sort_keys=True))
+        print("Human review is pending; do not freeze or evaluate the test set.")
     elif args.command == "summarize-scores":
         try:
             print(json.dumps(summarize_file(args.path), indent=2, sort_keys=True))
