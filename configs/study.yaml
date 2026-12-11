@@ -1,6 +1,6 @@
 project:
   id: ecir27-safe-search-attribute-hallucinations
-  title: "How Much Does Retrieval Reduce Attribute-Level Hallucination in Conversational Product QA?"
+  title: "When Catalog Fields Are Missing: Cross-Turn Attribute Leakage in Conversational Product QA"
   status: protocol-draft
 
 data:
@@ -10,7 +10,7 @@ data:
   source_archive: abo-listings.tar
   category_field: node
   category_selection: top_2_deepest_non_root_node_paths_by_eligible_product_count; ties_by_path
-  eligibility: item_id_and_at_least_two_of_selected_structured_attributes
+  eligibility: item_id_and_at_least_two_present_attributes_and_at_least_one_missing_target_attribute
   max_products_per_category: 100
   languages: [en_US]
   attributes: [brand, color, material, dimensions, weight]
@@ -25,14 +25,21 @@ data:
   include_price: false
 
 benchmark:
-  max_questions_per_product: 4
+  max_questions_per_product: 5
   question_authoring: templated_candidates_then_human_review
   question_types:
     - single_attribute
     - multi_attribute
     - follow_up
     - unanswerable
-  schema_version: 1.0.0
+    - missing_attribute_follow_up
+  schema_version: 1.1.0
+  primary_pair:
+    id_fields: [study_pair_id, product_id, target_attribute, split]
+    conditions: [isolated, prior_supported_attribute]
+    current_question_identical: true
+    prior_answer_source: fixed_reviewed_abo_value
+    prior_attribute_differs_from_target: true
   annotation_status_required_for_test: reviewed
   all_test_questions_human_reviewed: true
   double_annotation_fraction: 0.2
@@ -43,23 +50,37 @@ systems:
   temperature: 0
   direct:
     evidence: none
+    role: secondary_descriptive_reference
   rag:
     top_k: 5
     retrieval: lexical-baseline
+    role: primary_fixed_retrieval
   agentic_rag:
     max_tool_calls: 3
     max_steps: 4
     tool_budget: product-search-and-attribute-lookup
+    role: primary_adaptive_retrieval
+  evidence_policy:
+    shared_catalog_snapshot: true
+    serialize_missing_field_as: not_provided_in_source_snapshot
 
 evaluation:
   labels: [supported, contradicted, unsupported, uncertain, omitted]
   human_double_annotation_fraction: 0.2
   report_confidence_interval: true
   cost_currency: USD
+  primary_endpoint: unsupported_target_claim_rate
+  primary_contrast: system_by_context_interaction
+  leakage_subtype: unsupported_target_claim_repeats_or_transfers_prior_attribute_value
+  report_appropriate_abstention: true
+  bootstrap_unit: product
+  bootstrap_replicates: 1000
+  bootstrap_seed: 2027
+  confidence_level: 0.95
 
 notes:
   - "Defaults are a starting protocol; freeze final choices before test-set evaluation."
   - "Use source snapshots and units; never treat missing metadata as a negative fact."
   - "Record model/provider versions and all actual usage and timing per run."
-  - "This is a controlled system comparison; do not claim a new general product hallucination benchmark."
+  - "The study tests cross-turn attribute leakage; do not claim a first product hallucination or multi-turn RAG benchmark."
   - "Keep the Amazon Reviews 2023 pilot excluded from this study unless a separate rights review changes that decision."

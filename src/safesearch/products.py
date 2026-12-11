@@ -221,7 +221,8 @@ def sample_abo_metadata(
             duplicate_ids += 1
             continue
         seen.add(product_id)
-        if len(normalize_abo_attributes(record)) < 2:
+        attributes = normalize_abo_attributes(record)
+        if len(attributes) < 2 or len(attributes) == len(ABO_ATTRIBUTES):
             continue
         category = category_for_abo_record(record)
         if category:
@@ -249,7 +250,7 @@ def sample_abo_metadata(
         if category not in reservoirs:
             continue
         attributes = normalize_abo_attributes(record)
-        if len(attributes) < 2:
+        if len(attributes) < 2 or len(attributes) == len(ABO_ATTRIBUTES):
             continue
         eligible_seen[category] += 1
         item = {
@@ -280,7 +281,7 @@ def sample_abo_metadata(
         "missing_item_id_records": missing_ids,
         "duplicate_item_id_records_skipped": duplicate_ids,
         "selected_categories": selected_categories,
-        "category_selection_rule": "two largest non-root node paths (>=2 path segments) with >=2 structured target attributes and at least per_category products; ties by path",
+        "category_selection_rule": "two largest non-root node paths (>=2 path segments) with >=2 present and >=1 missing structured target attributes and at least per_category products; ties by path",
         "seed": seed,
         "per_category_limit": per_category,
         "split_key": "item_id",

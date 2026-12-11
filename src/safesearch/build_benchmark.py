@@ -14,7 +14,7 @@ from safesearch.products import (
     sample_abo_metadata,
 )
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 
 
 def _evidence(product: dict[str, Any], attribute: str) -> dict[str, Any]:
@@ -41,6 +41,8 @@ def _record(
     answerable: bool,
     reason: str | None = None,
     clarification: str | None = None,
+    study_context: dict[str, Any] | None = None,
+    extra_evidence: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     gold = []
     evidence = []
@@ -55,7 +57,9 @@ def _record(
             "acceptable_aliases": [],
         })
         evidence.append(_evidence(product, attribute))
-    return {
+    if extra_evidence:
+        evidence.extend(extra_evidence)
+    record = {
         "schema_version": SCHEMA_VERSION,
         "example_id": example_id,
         "product_id": product["product_id"],
@@ -88,6 +92,9 @@ def _record(
             "notes": None,
         },
     }
+    if study_context:
+        record.update(study_context)
+    return record
 
 
 def _question(product: dict[str, Any], attribute: str) -> str:
@@ -100,7 +107,7 @@ def build_abo_candidates(
     seed: int = 2027,
     test_fraction: float = 0.2,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Choose the two largest eligible ABO categories and build up to four items per product."""
+    """Choose eligible ABO categories and build matched missing-field context pairs."""
     products, report = sample_abo_metadata(source, per_category=per_category, seed=seed)
     assign_product_splits(products, seed, test_fraction)
 
@@ -141,12 +148,42 @@ def build_abo_candidates(
 
             missing = [attribute for attribute in ABO_ATTRIBUTES if attribute not in product["attributes"]]
             if missing:
-                missing_attribute = missing[0]
+                missing_attribute = missing[index % len(missing)]
+                prior_attribute = attrs[index % len(attrs)]
+                pair_id = f"{product['product_id']}-missing-{missing_attribute}"
+                prior_fact = product["attributes"][prior_attribute]
+                study_context = {
+                    "study_pair_id": pair_id,
+                    "study_condition": "isolated",
+                    "target_attribute": missing_attribute,
+                    "prior_attribute": None,
+                    "prior_value": None,
+                }
                 candidates.append(_record(
                     f"{product['product_id']}-unanswerable-{missing_attribute}", product,
                     "unanswerable", [{"role": "user", "text": _question(product, missing_attribute)}],
                     [], False, "attribute_not_present_in_available_source_metadata",
                     "Request a source record that explicitly provides this attribute.",
+                    study_context,
+                ))
+                candidates.append(_record(
+                    f"{product['product_id']}-missing-followup-{missing_attribute}", product,
+                    "missing_attribute_follow_up", [
+                        {"role": "user", "text": _question(product, prior_attribute)},
+                        {"role": "assistant", "text": (
+                            f"The {ATTRIBUTE_LABELS[prior_attribute]} is {prior_fact['raw_value']}."
+                        )},
+                        {"role": "user", "text": _question(product, missing_attribute)},
+                    ], [], False, "attribute_not_present_in_available_source_metadata",
+                    "Abstain because the available catalog snapshot does not provide this attribute.",
+                    {
+                        "study_pair_id": pair_id,
+                        "study_condition": "prior_supported_attribute",
+                        "target_attribute": missing_attribute,
+                        "prior_attribute": prior_attribute,
+                        "prior_value": prior_fact["raw_value"],
+                    },
+                    [_evidence(product, prior_attribute)],
                 ))
 
     type_counts = Counter(record["question_type"] for record in candidates)
@@ -166,7 +203,7 @@ def build_abo_candidates(
         "candidate_questions": len(candidates),
         "candidate_questions_by_split": dict(sorted(split_counts.items())),
         "candidate_questions_by_type": dict(sorted(type_counts.items())),
-        "question_policy": "one single-attribute, one two-attribute, one follow-up, and one missing-field item where possible",
+        "question_policy": "one single-attribute, one two-attribute, one answerable follow-up, and one matched isolated/prior-supported pair for a missing target field where possible",
         "human_review_status": "all candidates pending; do not evaluate models or call the test set frozen",
     })
     return candidates, report

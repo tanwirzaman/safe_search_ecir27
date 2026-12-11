@@ -2,40 +2,51 @@
 
 ## Working title and contribution
 
-**How Much Does Retrieval Reduce Attribute-Level Hallucination in Conversational Product QA?**
+**When Catalog Fields Are Missing: Cross-Turn Attribute Leakage in Conversational Product QA**
 
-This is a controlled system comparison, not a proposal for a new general e-commerce hallucination benchmark. The study measures how closed-book direct answering, fixed RAG, and bounded agentic RAG differ when answering text-only, product-grounded questions. The central outcomes are support and contradiction of atomic product-attribute claims, answer coverage and abstention, latency, and cost. The candidate question set is an instrument for this comparison; do not claim it is the first product-QA or hallucination benchmark.
+This study investigates whether a correct answer about one product attribute in an earlier turn increases unsupported claims when a later question asks about a different attribute that is missing from the available catalog record. It tests whether bounded attribute lookup reduces this cross-turn effect compared with fixed retrieval. The study builds on established product QA, product-attribute hallucination, and multi-turn RAG research; it is not a claim that those problems or benchmarks are new.
 
-The targeted related-work review found strong adjacent work in listing-enrichment hallucination detection, conversational product QA, shopping agents, and multimodal evidence-state evaluation. No reviewed paper was found that combines this specific text-only setup, the three answer conditions, and atomic claim-level factuality/operational-cost analysis. This is a preliminary search result, not proof of priority. See [`related_work.md`](related_work.md); refresh the search before submission.
+The contribution is a controlled, product-held-out analysis of **cross-turn attribute leakage** on structured product records, with appropriate abstention and operational cost as secondary outcomes. The question set is a task-specific evaluation instrument, not a new general product-QA benchmark.
 
-## Research questions
+## Research question and hypotheses
 
-- **RQ1:** How do closed-book direct, fixed RAG, and bounded agentic RAG differ in supported, contradicted, and unsupported attribute claims?
-- **RQ2:** How do answer coverage and appropriate abstention change when a target field is absent, and when the question depends on a conversational follow-up?
-- **RQ3:** What latency and API-cost trade-offs accompany the factuality and coverage differences, including cost per supported attribute?
+- **Primary RQ:** When a requested product attribute is absent from the catalog, does a prior, correctly grounded answer about a different attribute increase unsupported target-attribute claims in a follow-up, and does bounded attribute lookup reduce that increase compared with fixed RAG?
+- **H1:** For the same missing target and current question, the prior-supported-attribute condition will have a higher rate of unsupported target claims than the isolated condition, or more such claims will reuse the prior attribute value.
+- **H2:** Bounded attribute lookup will reduce unsupported target claims and improve appropriate abstention relative to fixed RAG, with a measurable latency and API-cost trade-off.
 
-## Data and candidate questions
+## Related-work positioning
 
-Use the text metadata in [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html), licensed CC BY 4.0. Include attribution and indicate changes. Exclude images, reviews, price, and fields outside the five selected structured attributes: brand, color, material, dimensions, and weight. Read only `en_US` values for localized attributes.
+Jiang et al. study detection of unsupported attributes in LLM-enriched product listings; Tangarajan et al. study context-aware RAG for e-commerce product QA; Deng et al. survey product-QA tasks; MTRAG evaluates multi-turn RAG; ProductAgent / PROCLARE evaluates clarification-driven product search; EviBench evaluates product evidence states, missing/conflicting evidence, and abstention in multimodal livestream QA. These works establish the surrounding problems. The distinction here is the controlled comparison of a missing target field with and without a preceding supported answer about a different field, measuring whether a value carries over into the unsupported answer. See [`related_work.md`](related_work.md) for the overlap map and citations.
 
-Audit ABO listing metadata and count products with an `item_id` and at least two selected attributes by deepest non-root `node` path (at least two path segments; ignore the generic `/Categories` root). Select the two largest eligible node paths, breaking ties by path; require at least 100 eligible products in each. Sample 100 products per category with seeded reservoir sampling (seed 2027). Within each category, assign the 20% test split by ranking products on SHA-256 of `seed:item_id`; the remaining products are development. All questions for a product inherit its split.
+Do not claim “first,” “no overlap,” or that cross-turn reliability is unstudied. Describe this as a targeted diagnostic study within existing product-QA and multi-turn RAG research. Refresh the literature search before submission.
 
-Generate up to four review candidates per product: one single-attribute item, one two-attribute item, one follow-up, and one unanswerable question when any selected field is missing. Missing metadata means the source does not support an answer; it does not establish that the product lacks the property. Do not inject contradictory evidence, add multimodal tasks, or evaluate recommendation/ranking. Human-edit and review every test question and answer key; double-annotate 20% of items and adjudicate disagreements. Freeze the reviewed test JSONL and checksum before model evaluation.
+## Data and matched-item construction
+
+Use metadata-only records from [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html), under CC BY 4.0. Retain only the structured fields brand, color, material, dimensions, and weight; read localized values only from `en_US`. Exclude images, reviews, price, and descriptive prose as evidence. Preserve attribution, license link, and a note of transformations.
+
+An eligible product has an `item_id`, at least two present target attributes, and at least one missing target attribute. Select the two largest eligible deepest non-root `node` paths (at least two path segments; break ties by path), requiring at least 100 eligible products each. Sample 100 per category with seed 2027. Assign a product-held-out 20% test split by seeded SHA-256 ranking within category; every item for a product inherits its split.
+
+For each sampled product, choose one missing target attribute and one different present attribute deterministically. Create a matched pair whose final user question is identical:
+
+1. **Isolated:** ask directly about the missing target attribute.
+2. **Prior-supported-attribute:** include a user question and a fixed, source-correct assistant answer about the present attribute, then ask the exact same missing-target question.
+
+The prior assistant answer is fixed to the reviewed source value, not generated by the evaluated system. This isolates exposure to a prior supported value from errors in the preceding answer. Pair members share product, target, category, split, and `study_pair_id`. If a product has no missing field or no eligible present field, it is excluded from the primary paired analysis and counted in the audit report.
+
+Question text is only a candidate until human review. Review every test pair, verifying naturalness, exact pair alignment, target missingness, the prior value, answerability, and provenance. Double-annotate 20% of test pairs and adjudicate disagreements. Freeze the reviewed test set and checksum before model evaluation.
 
 ## Systems and controls
 
-1. **Direct:** closed-book LLM answering with conversation and product identity, but no catalog evidence.
-2. **Fixed RAG:** same LLM with a fixed lexical retriever (`top_k=5`) over the ABO text records.
-3. **Agentic RAG:** same model and catalog with product-search and attribute-lookup tools, capped at three calls and four steps.
+- **Primary comparison:** fixed lexical RAG (`top_k=5`) versus bounded agentic RAG, using the same model version, catalog snapshot, normalized field representation, prompt/output contract, and decoding settings. Both receive the same explicit representation for a missing field (not provided in the source snapshot); the agent may re-query within a budget of three tool calls and four total steps.
+- **Secondary reference:** direct closed-book LLM, reported descriptively because it has no catalog evidence and is not a fair causal comparator for retrieval.
+- Keep test products unavailable during prompt and system development. Log retrieved evidence/ranks, tool traces, model and prompt versions, tokens, latency, and API cost.
 
-Use the same model version, answer format, decoding settings, and output-token cap across systems. These conditions compare whole system setups: direct has no external evidence, while the retrieval conditions can access the catalog. Log retrieved evidence, ranks, tool traces, model version, prompt hash, tokens, latency, and cost. Do not describe the results as isolating only the agent loop from evidence access.
+## Measures and analysis
 
-## Metrics and analysis
+The **primary endpoint** is the fraction of missing-target questions with at least one unsupported claim for the target attribute. The primary contrast is the system-by-context interaction: how much the rate changes from isolated to prior-supported-attribute context for fixed RAG versus agentic RAG. A cross-turn leakage event is an unsupported target claim that repeats or transfers the earlier attribute value; record this with a claim-level **cross_turn_leakage** boolean. Score this subtype separately from other unsupported claims.
 
-Annotate atomic answer claims as `supported`, `contradicted`, `unsupported`, `uncertain`, or `omitted`. Report claim support precision, contradiction and unsupported-claim rates, answerable-attribute coverage, appropriate abstention on missing-field questions, and retrieval recall@5 for retrieval systems. Report median and p95 latency, token use, API cost per conversation, and cost per supported attribute.
+Secondary outcomes are target-specific appropriate abstention (a response-level **abstained** boolean), contradiction rate, answer coverage on supported prior attributes, median and p95 latency, tokens, cost per conversation, and cost per correctly abstained missing-field question. Score rows must retain study_pair_id, study_condition, target_attribute, and architecture from the candidate and run. Use paired comparisons, product-level bootstrap confidence intervals, effect sizes, and stratification by target/prior attribute pair. Human annotation is the reference; any automated judge is secondary and calibrated against the double-annotated subset.
 
-Use paired comparisons on the same product-held-out test items, product-level bootstrap confidence intervals, and effect sizes. Stratify by selected attribute and question type. Analyze retrieval failures separately from generation failures. Human labels are the reference; any automated judge must be calibrated on double-annotated examples and reported as a secondary tool.
+## Scope, limitations, and reporting
 
-## Scope and validity
-
-The paper targets the SAFE-SEARCH / ECIR 2027 short-paper format. Position the work as complementary to existing product hallucination and QA research. Discuss template artifacts, ABO category coverage, missing catalog fields, the closed-book comparison, model drift, judge limits, and the inability to generalize from two categories. Do not report findings until the experiments and annotation are complete.
+This is a text-only, structured-catalog study on two ABO categories. Missing metadata means “not supported by this catalog snapshot,” not that the product lacks the property. Discuss templating, category coverage, sample size, source completeness, model drift, and the fact that the bounded agent and fixed retriever are complete system configurations. Do not generalize to images, reviews, recommendations, all e-commerce, or conversational search generally. This remains a protocol until human review and experiments are complete; report no expected results as findings.

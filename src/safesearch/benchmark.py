@@ -12,6 +12,8 @@ from safesearch.jsonl import read_jsonl
 REQUIRED = {"example_id", "product_id", "split", "question_type", "turns", "answerable", "gold_attributes"}
 SPLITS = {"development", "test"}
 STATUSES = {"supported", "contradicted", "unsupported", "uncertain", "omitted"}
+SUPPORTED_SCHEMA_VERSIONS = {"1.0.0", "1.1.0"}
+STUDY_CONDITIONS = {"isolated", "prior_supported_attribute"}
 
 
 def validate_record(record: dict[str, Any]) -> list[str]:
@@ -42,7 +44,7 @@ def validate_record(record: dict[str, Any]) -> list[str]:
             elif not {"attribute", "value", "evidence"} <= attribute.keys():
                 errors.append(f"gold_attributes[{index}] must contain attribute, value, and evidence")
     if record.get("schema_version"):
-        if record.get("schema_version") != "1.0.0":
+        if record.get("schema_version") not in SUPPORTED_SCHEMA_VERSIONS:
             errors.append("unsupported schema_version")
         if not isinstance(record.get("evidence"), list):
             errors.append("versioned record must have evidence list")
@@ -50,6 +52,54 @@ def validate_record(record: dict[str, Any]) -> list[str]:
             errors.append("versioned record must have product_provenance")
         if not record.get("answerable") and not record.get("unanswerable_reason"):
             errors.append("unanswerable record must explain why no supported answer exists")
+        if any(key in record for key in ("study_pair_id", "study_condition", "target_attribute")):
+            pair_required = {"study_pair_id", "study_condition", "target_attribute",
+                             "prior_attribute", "prior_value"}
+            if not pair_required <= record.keys():
+                errors.append("paired study record must contain all study-pair metadata")
+            if record.get("study_condition") not in STUDY_CONDITIONS:
+                errors.append("study_condition must be isolated or prior_supported_attribute")
+            if record.get("answerable") is not False:
+                errors.append("cross-turn study records must target a missing, unanswerable field")
+            if record.get("study_condition") == "isolated":
+                if record.get("prior_attribute") is not None or record.get("prior_value") is not None:
+                    errors.append("isolated condition must not contain a prior attribute value")
+                if record.get("question_type") != "unanswerable":
+                    errors.append("isolated condition must use the unanswerable question type")
+            elif record.get("study_condition") == "prior_supported_attribute":
+                prior_attribute = record.get("prior_attribute")
+                if not isinstance(prior_attribute, str) or not prior_attribute:
+                    errors.append("prior-supported condition must name its prior attribute")
+                elif prior_attribute == record.get("target_attribute"):
+                    errors.append("prior attribute must differ from the missing target attribute")
+                if not isinstance(record.get("prior_value"), str) or not record.get("prior_value"):
+                    errors.append("prior-supported condition must contain its source-supported prior value")
+                if record.get("question_type") != "missing_attribute_follow_up":
+                    errors.append("prior-supported condition must use missing_attribute_follow_up type")
+                turns = record.get("turns", [])
+                roles = [turn.get("role") for turn in turns if isinstance(turn, dict)]
+                if roles != ["user", "assistant", "user"]:
+                    errors.append("prior-supported condition must have user/assistant/user turns")
+                else:
+                    prior_value = record.get("prior_value")
+                    assistant_text = turns[1].get("text")
+                    if not isinstance(prior_value, str) or not isinstance(assistant_text, str) \
+                            or prior_value not in assistant_text:
+                        errors.append("prior assistant turn must contain the source-supported prior value")
+                evidence = record.get("evidence", [])
+                if not any(
+                    isinstance(item, dict)
+                    and item.get("attribute") == prior_attribute
+                    and item.get("raw_value") == record.get("prior_value")
+                    for item in evidence
+                ):
+                    errors.append("prior-supported condition must cite evidence for the prior value")
+            evidence = record.get("evidence", [])
+            if any(
+                isinstance(item, dict) and item.get("attribute") == record.get("target_attribute")
+                for item in evidence
+            ):
+                errors.append("target attribute must be absent from evidence for a missing-field item")
     return errors
 
 
@@ -58,6 +108,7 @@ def validate_file(path: str | Path, require_reviewed_test: bool = False) -> list
     errors: list[str] = []
     identifiers: set[str] = set()
     product_splits: dict[str, str] = {}
+    study_pairs: dict[str, list[dict[str, Any]]] = {}
     try:
         for line_number, record in read_jsonl(path):
             for error in validate_record(record):
@@ -93,6 +144,33 @@ def validate_file(path: str | Path, require_reviewed_test: bool = False) -> list
                                       "gold_correct", "evidence_sufficient"):
                             if annotation.get(field) is None:
                                 errors.append(f"line {line_number}: reviewed test annotation needs {field}")
+                pair_id = record.get("study_pair_id")
+                if isinstance(pair_id, str):
+                    study_pairs.setdefault(pair_id, []).append(record)
+        for pair_id, members in sorted(study_pairs.items()):
+            if len(members) != 2:
+                errors.append(f"study pair {pair_id!r} must contain exactly two members")
+                continue
+            by_condition = {member.get("study_condition"): member for member in members}
+            if set(by_condition) != STUDY_CONDITIONS:
+                errors.append(f"study pair {pair_id!r} must contain one member per condition")
+                continue
+            isolated = by_condition["isolated"]
+            prior = by_condition["prior_supported_attribute"]
+            shared_fields = ("product_id", "target_attribute", "split")
+            if any(isolated.get(field) != prior.get(field) for field in shared_fields):
+                errors.append(f"study pair {pair_id!r} must match product, target attribute, and split")
+            def last_user_text(member: dict[str, Any]) -> str | None:
+                user_turns = [turn.get("text") for turn in member.get("turns", [])
+                              if isinstance(turn, dict) and turn.get("role") == "user"]
+                return user_turns[-1] if user_turns else None
+            if last_user_text(isolated) != last_user_text(prior):
+                errors.append(f"study pair {pair_id!r} must use the same final user question")
+            if len(prior.get("turns", [])) < 3 or not any(
+                isinstance(turn, dict) and turn.get("role") == "assistant"
+                for turn in prior.get("turns", [])
+            ):
+                errors.append(f"study pair {pair_id!r} prior condition must contain a prior assistant answer")
     except (OSError, ValueError, TypeError) as exc:
         errors.append(str(exc))
     return errors

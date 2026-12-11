@@ -1,6 +1,6 @@
-# How Much Does Retrieval Reduce Attribute-Level Hallucination in Conversational Product QA?
+# When Catalog Fields Are Missing: Cross-Turn Attribute Leakage in Conversational Product QA
 
-Research project targeting the SAFE-SEARCH workshop at ECIR 2027. The study compares closed-book direct LLM answering, fixed RAG, and bounded agentic RAG on text-only, product-grounded conversations. It measures support and contradiction of atomic product-attribute claims, coverage, abstention, latency, and cost. The candidate question set is an evaluation instrument, not a claim of a new general benchmark.
+Research project targeting the SAFE-SEARCH workshop at ECIR 2027. The study tests whether a correct prior answer about one product attribute increases unsupported claims about a different, missing attribute in a follow-up, and whether bounded attribute lookup reduces the effect compared with fixed RAG. It uses matched, human-reviewed Amazon Berkeley Objects (ABO) examples. It builds on product-hallucination, product-QA, and multi-turn RAG research; it does not claim those broader problems are new.
 
 ## Workshop and submission
 
@@ -19,15 +19,14 @@ The workshop emphasizes multi-turn safety and robustness, accountability and res
 
 ## Research plan
 
-The working study plan is in [`docs/research_plan.md`](docs/research_plan.md); the overlap review is in [`docs/related_work.md`](docs/related_work.md); the schedule is in [`docs/timeline.md`](docs/timeline.md); and the reproducible source audit is in [`docs/data_audit.md`](docs/data_audit.md). The literature review found strong adjacent work, so the study makes a narrow system-comparison contribution and no “first benchmark” claim. The protocol remains a proposal until question review and experiments are complete. Do not report expected outcomes as findings.
+The working protocol is in [`docs/research_plan.md`](docs/research_plan.md), the overlap review is in [`docs/related_work.md`](docs/related_work.md), and the matched-pair data instructions are in [`docs/dataset_protocol.md`](docs/dataset_protocol.md). Existing product hallucination, e-commerce QA, and multi-turn RAG work is cited directly; our proposed contribution is a controlled missing-field context manipulation that tests cross-turn attribute-value carryover. This is a protocol until human review and experiments are complete.
 
 Study design:
 
-1. Use text metadata from [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html), licensed CC BY 4.0; include attribution and changes. The planned sample is 100 products from each of the two largest eligible ABO node paths.
-2. Compare closed-book direct answering, fixed lexical RAG (`top_k=5`), and agentic RAG (up to three calls/four steps) using the same model and answer settings.
-3. Human-review single-attribute, two-attribute, follow-up, and missing-field abstention candidates; freeze test products by ID before evaluation.
-4. Measure atomic claim support/contradiction, coverage, abstention, retrieval quality, latency, and API cost. Report uncertainty and separate retrieval failures from generation failures.
-
+1. Use metadata-only fields from [Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html), under CC BY 4.0 with attribution and change notices.
+2. For each eligible product, create matched isolated and prior-supported-attribute questions with the same missing target and final query. The prior assistant answer is a fixed reviewed source value.
+3. Compare fixed lexical RAG and bounded agentic RAG as primary conditions on the same catalog snapshot. Keep direct closed-book answering as a descriptive secondary reference.
+4. Measure unsupported target claims, cross-turn carryover of the prior value, appropriate abstention, latency, and API cost. Human-review and freeze test pairs before evaluation.
 ## Repository layout
 
 ```text

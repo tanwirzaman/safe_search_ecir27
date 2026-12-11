@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://safe-search-workshop.github.io/ecir-2027/schemas/product-qa-candidate-1.0.0.schema.json",
-  "title": "Product-grounded QA candidate",
+  "$id": "https://safe-search-workshop.github.io/ecir-2027/schemas/product-qa-candidate-1.1.0.schema.json",
+  "title": "Product-grounded QA candidate (schema 1.1.0)",
   "description": "Local candidate schema. Amazon-originated text and derived examples remain restricted pending rights review.",
   "type": "object",
   "required": [
@@ -24,7 +24,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "1.0.0"
+      "enum": ["1.0.0", "1.1.0"]
     },
     "example_id": {
       "type": "string",
@@ -76,6 +76,7 @@
         "multi_attribute",
         "comparison",
         "follow_up",
+        "missing_attribute_follow_up",
         "unanswerable",
         "conflicting_or_ambiguous"
       ]
@@ -122,6 +123,23 @@
     },
     "abstention_expected": {
       "type": "boolean"
+    },
+    "study_pair_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "study_condition": {
+      "enum": ["isolated", "prior_supported_attribute"]
+    },
+    "target_attribute": {
+      "enum": ["brand", "color", "material", "dimensions", "weight"]
+    },
+    "prior_attribute": {
+      "type": ["string", "null"],
+      "enum": ["brand", "color", "material", "dimensions", "weight", null]
+    },
+    "prior_value": {
+      "type": ["string", "null"]
     },
     "gold_attributes": {
       "type": "array",
