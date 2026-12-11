@@ -45,9 +45,20 @@ benchmark:
   double_annotation_fraction: 0.2
 
 systems:
-  shared_model: ""
+  provider: openai-responses-api
+  shared_model: gpt-6.2-sol
+  model_id_policy: record_requested_id_and_model_returned_by_api
   max_output_tokens: 256
-  temperature: 0
+  reasoning_effort: medium
+  requests_per_minute: 60
+  request_timeout_seconds: 60
+  maximum_attempts: 5
+  pricing_snapshot:
+    currency: USD
+    input_usd_per_million_tokens: 2.0
+    output_usd_per_million_tokens: 10.0
+    source: https://platform.openai.com/pricing/
+    checked_on: 2026-12-11
   direct:
     evidence: none
     role: secondary_descriptive_reference
@@ -63,6 +74,9 @@ systems:
   evidence_policy:
     shared_catalog_snapshot: true
     serialize_missing_field_as: not_provided_in_source_snapshot
+  test_gate:
+    require_frozen_reviewed_test_jsonl: true
+    require_adjacent_freeze_manifest: true
 
 evaluation:
   labels: [supported, contradicted, unsupported, uncertain, omitted]

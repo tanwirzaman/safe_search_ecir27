@@ -2,7 +2,7 @@
 
 This project specifies a controlled study for the SAFE-SEARCH workshop at ECIR 2027. It asks whether a source-correct answer about one product attribute changes an LLM's answer about a different attribute that is missing from the available catalog record. The paper builds on existing work in product-attribute hallucination, e-commerce product QA, and multi-turn RAG; it does not claim those broader problems or evaluation settings are new.
 
-**Study status:** the protocol and benchmark-building code are in progress. The matched candidates still need to be regenerated and audited, then human-reviewed and frozen before any held-out model evaluation. No human-reviewed test set or experimental results are available yet.
+**Study status:** the protocol, candidate builder, and system runners are implemented. The current 1,000-candidate ABO build and audit are ready; candidates still need human review and the test split must be frozen before held-out evaluation. No live model runs or empirical results are available yet.
 
 ## Workshop and submission
 
@@ -42,7 +42,7 @@ configs/                 versioned experiment defaults (no secrets)
 data/{raw,interim,processed}/   local data only; ignored by Git
 docs/                    protocol, timeline, and dataset/annotation notes
 paper/                   CEURART manuscript and bibliography
-src/safesearch/          JSONL loading, benchmark checks, metric aggregation
+src/safesearch/          benchmark tools, direct/RAG runners, and metric aggregation
 tests/                   lightweight deterministic checks for project utilities
 ```
 
@@ -58,17 +58,20 @@ python -m pip install -e ".[dev]"
 Copy-Item .env.example .env
 ```
 
-No model provider is required for data utilities. Add credentials only to `.env`; do not commit them. Read `docs/dataset_protocol.md`, download the ABO listing archive from the official dataset page into ignored `data/raw/abo/`, and retain the CC BY 4.0 attribution details. The earlier Amazon Reviews 2023 pilot remains outside this study pending a separate rights review.
+No model provider is required for data utilities or the deterministic runner fixture. Live runs read `OPENAI_API_KEY` from the current process environment; a copied `.env` file is not loaded automatically. Never commit credentials. Read `docs/dataset_protocol.md`, download the ABO listing archive from the official dataset page into ignored `data/raw/abo/`, and retain the CC BY 4.0 attribution details. The earlier Amazon Reviews 2023 pilot remains outside this study pending a separate rights review.
 
 ## Quick start
 
 ```powershell
 safesearch validate-benchmark data/examples/benchmark.jsonl
 safesearch summarize-scores data/examples/scores.jsonl
+safesearch run-systems --benchmark data/examples/benchmark.jsonl --split development --dry-run --output outputs/runs/fixture.jsonl
 python -m unittest discover -s tests -v
 ```
 
-The example files are synthetic and are only for validating the scaffold. They are not experimental observations.
+The example files and deterministic dry-run responses are synthetic. They only check runner wiring and output shape; they are not experimental observations.
+
+See [`docs/system_runners.md`](docs/system_runners.md) for provider/model settings, pricing assumptions, live-run commands, run manifests, and the frozen-test gate. The runner uses `gpt-6.2-sol` through the OpenAI Responses API as the initial model configuration; freeze and recheck the actual model ID and current pricing before evaluation.
 
 To generate local benchmark candidates from the ABO listing archive, run:
 
@@ -89,4 +92,4 @@ Candidate JSONL and its aggregate `.report.json` are ignored local artifacts. Th
 
 ## Status
 
-The ABO normalizer, reproducible sampler, schema 1.1.0 matched-pair candidate builder, pair validation, and evaluation review gates are implemented. The current local build contains 200 sampled products and 1,000 candidates, including 200 matched pairs (40 test pairs). See [`docs/data_audit.md`](docs/data_audit.md) for the updated aggregate audit. The candidate JSONL and report stay ignored under `data/interim/`. Human review and test freezing remain outstanding, and no model runs or empirical results have been produced.
+The ABO normalizer, reproducible sampler, schema 1.1.0 matched-pair candidate builder, pair validation, direct/RAG/agentic-RAG runners, and evaluation review gates are implemented. The current local build contains 200 sampled products and 1,000 candidates, including 200 matched pairs (40 test pairs). See [`docs/data_audit.md`](docs/data_audit.md) for the updated aggregate audit. Candidate JSONL, run outputs, and manifests stay ignored. Human review and test freezing remain outstanding, and no live model runs or empirical results have been produced.

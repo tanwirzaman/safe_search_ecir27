@@ -13,6 +13,8 @@ For every test candidate, the reviewer should:
 
 Double-annotate 20% of test pairs and adjudicate disagreements. For system answers, annotate unsupported target claims and set the claim-level `cross_turn_leakage` boolean when a target claim repeats or transfers the prior-turn value. Mark a response-level `abstained` boolean for whether the final answer abstains on the missing target. Then run:
 
+System runs use the versioned schema in `schemas/system_run_v1.schema.json`. Preserve the run identifiers, requested and returned model IDs, `response_text`, usage, evidence, and tool trace. Add human claim labels to `claims` and the target-specific `abstained` value during annotation. Do not include deterministic dry-run fixture responses in experimental results.
+
 ```powershell
 safesearch validate-benchmark data/interim/candidates.jsonl --require-reviewed-test
 safesearch freeze-test data/interim/candidates.jsonl --output data/processed/test_frozen.jsonl

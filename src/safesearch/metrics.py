@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections import Counter
 import random
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -89,7 +89,7 @@ def summarize_cross_turn_pairs(records: list[dict[str, Any]]) -> dict[str, Any]:
             followup_claims = target_claims(followup)
             for row, claims in ((isolated, isolated_claims), (followup, followup_claims)):
                 if not isinstance(row.get("abstained"), bool):
-                    raise ValueError(f"score row {row.get('example_id')!r} needs a target-specific abstained boolean")
+                    raise TypeError(f"score row {row.get('example_id')!r} needs a target-specific abstained boolean")
                 if any(
                     claim.get("status") == "unsupported"
                     and not isinstance(claim.get("cross_turn_leakage"), bool)

@@ -9,6 +9,7 @@ import sys
 from safesearch.benchmark import freeze_test_file, validate_file
 from safesearch.build_benchmark import build_abo_candidates, write_candidates
 from safesearch.metrics import summarize_file
+from safesearch.runners import DEFAULT_MODEL, RunnerError, run_systems
 
 
 def main() -> None:
@@ -30,6 +31,22 @@ def main() -> None:
     freeze.add_argument("--output", default="data/processed/test_frozen.jsonl")
     scores = commands.add_parser("summarize-scores", help="aggregate annotated score JSONL")
     scores.add_argument("path")
+    run = commands.add_parser("run-systems", help="run direct, fixed-RAG, and bounded agentic-RAG conditions")
+    run.add_argument("--benchmark", required=True, help="candidate JSONL or a frozen test-only JSONL")
+    run.add_argument("--output", default="outputs/runs/run.jsonl", help="ignored JSONL run output")
+    run.add_argument("--split", choices=("development", "test"), default="development")
+    run.add_argument("--systems", nargs="+", choices=("direct", "rag", "agentic_rag"),
+                     default=("direct", "rag", "agentic_rag"))
+    run.add_argument("--model", default=DEFAULT_MODEL, help="exact provider model ID to request")
+    run.add_argument("--top-k", type=int, default=5)
+    run.add_argument("--max-tool-calls", type=int, default=3)
+    run.add_argument("--max-steps", type=int, default=4)
+    run.add_argument("--max-output-tokens", type=int, default=256)
+    run.add_argument("--reasoning-effort", choices=("low", "medium", "high", "xhigh", "max"),
+                     default="medium")
+    run.add_argument("--requests-per-minute", type=float, default=60.0)
+    run.add_argument("--dry-run", action="store_true",
+                     help="use deterministic local fixtures; no API key or network calls")
     args = parser.parse_args()
 
     if args.command == "validate-benchmark":
@@ -60,6 +77,25 @@ def main() -> None:
             print(json.dumps(summarize_file(args.path), indent=2, sort_keys=True))
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
+    elif args.command == "run-systems":
+        try:
+            manifest = run_systems(
+                benchmark_path=args.benchmark,
+                output_path=args.output,
+                split=args.split,
+                systems=tuple(args.systems),
+                dry_run=args.dry_run,
+                model=args.model,
+                top_k=args.top_k,
+                max_tool_calls=args.max_tool_calls,
+                max_steps=args.max_steps,
+                max_output_tokens=args.max_output_tokens,
+                reasoning_effort=args.reasoning_effort,
+                requests_per_minute=args.requests_per_minute,
+            )
+        except (OSError, RunnerError, ValueError) as exc:
+            parser.error(str(exc))
+        print(json.dumps(manifest, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":
