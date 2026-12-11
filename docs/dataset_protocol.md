@@ -14,7 +14,7 @@ Use English localized values (`language_tag == "en_US"`) for brand, color, and m
 
 Count eligible products by deepest non-root `node` path (at least two path segments; ignore ABO's generic `/Categories` node). A product is eligible when it has a stable `item_id`, at least two of brand, color, material, dimensions, and weight, and at least one missing target field. Select the top two paths by eligible count, breaking ties lexically; require at least 100 eligible products per selected path. Use seeded reservoir sampling of 100 products per category (seed 2027). Within each category, assign exactly 20 products to test by sorting on SHA-256 of `2027:item_id`; the remainder are development. Questions inherit their product split.
 
-The audit report contains category counts, selected paths, sample counts, and per-field missingness only. It must not contain product IDs, values, titles, or descriptions. Sample rows and benchmark candidates stay under ignored `data/raw/` and `data/interim/`.
+The audit report contains category counts, selected paths, sample counts, per-field missingness, eligibility exclusions, and aggregate pair/attribute distributions only. It must not contain product IDs, values, titles, or descriptions. Sample rows and benchmark candidates stay under ignored `data/raw/` and `data/interim/`.
 
 ## Candidate pairs and human review
 

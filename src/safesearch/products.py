@@ -211,6 +211,9 @@ def sample_abo_metadata(
     seen: set[str] = set()
     missing_ids = 0
     duplicate_ids = 0
+    fewer_than_two_attributes = 0
+    no_missing_target_attribute = 0
+    missing_category = 0
 
     for _, record, _ in iter_metadata(source):
         product_id = clean_value(record.get("item_id"))
@@ -222,11 +225,17 @@ def sample_abo_metadata(
             continue
         seen.add(product_id)
         attributes = normalize_abo_attributes(record)
-        if len(attributes) < 2 or len(attributes) == len(ABO_ATTRIBUTES):
+        if len(attributes) < 2:
+            fewer_than_two_attributes += 1
+            continue
+        if len(attributes) == len(ABO_ATTRIBUTES):
+            no_missing_target_attribute += 1
             continue
         category = category_for_abo_record(record)
-        if category:
-            category_counts[category] += 1
+        if not category:
+            missing_category += 1
+            continue
+        category_counts[category] += 1
 
     selected_categories = [category for category, count in sorted(
         category_counts.items(), key=lambda item: (-item[1], item[0].casefold(), item[0])
@@ -280,7 +289,17 @@ def sample_abo_metadata(
         "unique_product_ids_seen": len(seen),
         "missing_item_id_records": missing_ids,
         "duplicate_item_id_records_skipped": duplicate_ids,
+        "eligibility_exclusions": {
+            "fewer_than_two_present_target_attributes": fewer_than_two_attributes,
+            "no_missing_target_attribute_all_five_present": no_missing_target_attribute,
+            "no_eligible_non_root_category_path": missing_category,
+            "eligible_products_outside_selected_categories": sum(category_counts.values())
+            - sum(category_counts[category] for category in selected_categories),
+        },
         "selected_categories": selected_categories,
+        "eligible_products_by_selected_category": {
+            category: category_counts[category] for category in selected_categories
+        },
         "category_selection_rule": "two largest non-root node paths (>=2 path segments) with >=2 present and >=1 missing structured target attributes and at least per_category products; ties by path",
         "seed": seed,
         "per_category_limit": per_category,

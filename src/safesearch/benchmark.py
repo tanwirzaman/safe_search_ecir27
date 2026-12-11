@@ -157,7 +157,7 @@ def validate_file(path: str | Path, require_reviewed_test: bool = False) -> list
                 continue
             isolated = by_condition["isolated"]
             prior = by_condition["prior_supported_attribute"]
-            shared_fields = ("product_id", "target_attribute", "split")
+            shared_fields = ("product_id", "target_attribute", "category", "split")
             if any(isolated.get(field) != prior.get(field) for field in shared_fields):
                 errors.append(f"study pair {pair_id!r} must match product, target attribute, and split")
             def last_user_text(member: dict[str, Any]) -> str | None:

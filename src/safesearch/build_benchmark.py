@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -189,6 +190,16 @@ def build_abo_candidates(
     type_counts = Counter(record["question_type"] for record in candidates)
     split_counts = Counter(record["split"] for record in candidates)
     product_splits = Counter(product["split"] for product in products)
+    study_pairs = [record for record in candidates if record.get("study_pair_id")]
+    isolated_pairs = [record for record in study_pairs if record["study_condition"] == "isolated"]
+    prior_pairs = [record for record in study_pairs
+                   if record["study_condition"] == "prior_supported_attribute"]
+    pairs_by_split = Counter(record["split"] for record in isolated_pairs)
+    target_counts = Counter(record["target_attribute"] for record in isolated_pairs)
+    prior_counts = Counter(record["prior_attribute"] for record in prior_pairs)
+    target_prior_counts = Counter(
+        f"{record['target_attribute']} <- {record['prior_attribute']}" for record in prior_pairs
+    )
     category_split_counts = {
         category: dict(sorted(Counter(product["split"] for product in category_products).items()))
         for category, category_products in sorted(by_category.items())
@@ -203,6 +214,15 @@ def build_abo_candidates(
         "candidate_questions": len(candidates),
         "candidate_questions_by_split": dict(sorted(split_counts.items())),
         "candidate_questions_by_type": dict(sorted(type_counts.items())),
+        "matched_pair_count": len(isolated_pairs),
+        "matched_pairs_by_split": dict(sorted(pairs_by_split.items())),
+        "matched_pair_members_by_condition": dict(sorted(Counter(
+            record["study_condition"] for record in study_pairs
+        ).items())),
+        "missing_target_attribute_counts": dict(sorted(target_counts.items())),
+        "prior_supported_attribute_counts": dict(sorted(prior_counts.items())),
+        "target_prior_attribute_pair_counts": dict(sorted(target_prior_counts.items())),
+        "sampled_products_without_primary_pair": len(products) - len(isolated_pairs),
         "question_policy": "one single-attribute, one two-attribute, one answerable follow-up, and one matched isolated/prior-supported pair for a missing target field where possible",
         "human_review_status": "all candidates pending; do not evaluate models or call the test set frozen",
     })
@@ -215,6 +235,7 @@ def write_candidates(records: list[dict[str, Any]], report: dict[str, Any], outp
     with destination.open("w", encoding="utf-8", newline="\n") as stream:
         for record in records:
             stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+    report["candidate_file_sha256"] = hashlib.sha256(destination.read_bytes()).hexdigest()
     destination.with_suffix(".report.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
