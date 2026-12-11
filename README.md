@@ -1,4 +1,4 @@
-# When Correct Product Answers Lead to Unsupported Follow-Ups: Testing Cross-Turn Attribute Spillover for Missing Catalog Fields
+# When Correct Product Answers Lead to Unsupported Follow-Ups in Conversational Product Search: Testing Cross-Turn Attribute Spillover for Missing Catalog Fields
 
 This project specifies a controlled study for the SAFE-SEARCH workshop at ECIR 2027. It asks whether a source-correct answer about one product attribute changes an LLM's answer about a different attribute that is missing from the available catalog record. The paper builds on existing work in product-attribute hallucination, e-commerce product QA, and multi-turn RAG; it does not claim those broader problems or evaluation settings are new.
 
