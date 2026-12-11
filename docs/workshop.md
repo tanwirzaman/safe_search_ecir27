@@ -111,4 +111,4 @@ Times are provisional and may shift with the ECIR schedule.
 
 ## Fit of the proposed paper
 
-The paper is best positioned as **original research** or **systems and applied** work, depending on whether its primary contribution is the controlled empirical comparison or the implemented benchmark/system. Its product-grounded attribute-level evaluation directly addresses faithfulness and benchmark/metric gaps. To strengthen fit, retain multi-turn follow-ups and unanswerable/conflicting-evidence cases; report abstention/recovery behavior in addition to accuracy, latency, and cost; document judge/annotator controls and limitations.
+The paper is best positioned as **original research** or **systems and applied** work, depending on whether its primary contribution is the controlled empirical comparison or the implemented system. Its product-grounded attribute evaluation addresses faithfulness and evaluation questions. The current protocol includes multi-turn follow-ups and questions for missing fields; it does not inject conflicting sources. Report abstention behavior alongside factuality, latency, and cost, and document annotation controls and limitations.
